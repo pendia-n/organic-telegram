@@ -1,0 +1,116 @@
+export const GRID=9, CELL=21, EDGE=(GRID-1)*CELL, DT=.05, ROAD=4.2;
+export const NORTH=1,SOUTH=2,WEST=4,EAST=8,GALLOP=16,JUMP=32;
+export const milestones=30;
+const CAR_COLUMNS=[0,2,4,6,8], CAR_ROWS=[1,2,4,5,7];
+const carLength=2.8, limit=EDGE+20;
+const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
+const wrap=x=>((x+10)%limit+limit)%limit-10;
+const nearGrid=n=>Math.abs(n-Math.round(n/CELL)*CELL);
+const isAccessible=(x,z)=>nearGrid(x)<ROAD+1.15||nearGrid(z)<ROAD+1.15;
+function random(s){
+ let n=s.rng>>>0;n^=n<<13;n^=n>>>17;n^=n<<5;s.rng=n>>>0;
+ return s.rng/4294967296;
+}
+function route(s){
+ const x0=Math.round(s.x/CELL),z0=Math.round(s.z/CELL);
+ for(let i=0;i<60;i++){
+  const xi=Math.floor(random(s)*GRID),zi=Math.floor(random(s)*GRID), length=Math.abs(xi-x0)+Math.abs(zi-z0);
+  if(length>=3&&length<8){s.dx=xi*CELL;s.dz=zi*CELL;return length;}
+ }
+ s.dx=x0>3?CELL:EDGE-CELL;s.dz=z0*CELL;
+ return Math.abs(s.dx-s.x)/CELL;
+}
+function traffic(s){
+ const lanes=[];
+ for(const [axis,rows] of [['x',CAR_ROWS],['z',CAR_COLUMNS]]){
+  for(const row of rows)for(const direction of [-1,1]){
+   const cars=Array.from({length:6},(_,i)=>({
+    d:wrap(i*limit/6+random(s)*9),speed:0,base:6.5+random(s)*4,hue:Math.floor(random(s)*8),
+   }));
+   lanes.push({axis,row,direction,cars});
+  }
+ }
+ return lanes;
+}
+export function begin(seed,mode='single'){
+ const s={rng:seed>>>0||1,mode,tick:0,x:CELL*4,z:CELL*4,h:0,vy:0,heading:Math.PI,jumpHeld:false,
+  stamina:100,deliveries:0,crashes:0,time:0,stun:0,done:false,won:false,dx:0,dz:0,lanes:[]};
+ s.lanes=traffic(s);s.time=timer(s,route(s));
+ return s;
+}
+function timer(s,distance){
+ const density=s.mode==='endless'?Math.min(11,s.deliveries*.15):0;
+ return Math.max(14,14+distance*CELL/6.1-density);
+}
+function progress(lane,car){
+ return lane.direction===1?car.d:EDGE-car.d;
+}
+export function carPose(lane,car){
+ const p=progress(lane,car),fixed=lane.row*CELL+lane.direction*1.72;
+ return lane.axis==='x'?{x:p,z:fixed,heading:lane.direction*Math.PI/2}:{x:fixed,z:p,heading:lane.direction===1?0:Math.PI};
+}
+export function lightOpen(row,col,axis,tick){
+ const phase=(tick*DT+row*2.31+col*1.79)%12;
+ return axis==='x'?phase<5.25:phase>6&&phase<11.25;
+}
+function advanceTraffic(s){
+ for(const lane of s.lanes){
+  const sorted=[...lane.cars].sort((a,b)=>a.d-b.d);
+  for(let i=0;i<sorted.length;i++){
+   const car=sorted[i], ahead=sorted[(i+1)%sorted.length];
+   const gap=(ahead.d-car.d+limit)%limit;
+   const direction=lane.direction,actual=progress(lane,car);
+   const nearing=direction===1?Math.ceil((actual+.05)/CELL):Math.floor((actual-.05)/CELL);
+   const lightDistance=(nearing*CELL-actual)*direction;
+   const sharedRoad=lane.axis==='x'?CAR_COLUMNS:CAR_ROWS;
+   const [row,col]=lane.axis==='x'?[lane.row,nearing]:[nearing,lane.row];
+   const red=sharedRoad.includes(nearing)&&!lightOpen(row,col,lane.axis,s.tick)&&lightDistance>2.7&&lightDistance<9;
+   const desired=Math.min(car.base,Math.max(0,(gap-carLength-1.1)*1.8),red?Math.max(0,(lightDistance-3.2)*2.4):40);
+   car.speed+=clamp(desired-car.speed,-18*DT,5.5*DT);
+  }
+  for(const car of lane.cars)car.d=wrap(car.d+car.speed*DT);
+ }
+}
+function collision(s){
+ if(s.h>.94||s.stun>0)return false;
+ return s.lanes.some(lane=>lane.cars.some(car=>{
+  const pose=carPose(lane,car);
+  const a=Math.abs(s.x-pose.x),b=Math.abs(s.z-pose.z);
+  return lane.axis==='x'?a<2.0&&b<1.25:a<1.25&&b<2.0;
+ }));
+}
+export function step(s,input=0){
+ if(s.done)return;
+ s.tick++;
+ s.time-=DT;
+ if(s.time<=0){s.time=0;s.done=true;return;}
+ s.stun=Math.max(0,s.stun-DT);
+ const ix=Number(Boolean(input&EAST))-Number(Boolean(input&WEST));
+ const iz=Number(Boolean(input&SOUTH))-Number(Boolean(input&NORTH));
+ const length=Math.hypot(ix,iz)||1,jumping=Boolean(input&JUMP);
+ if(jumping&&!s.jumpHeld&&s.h===0&&s.stun===0&&s.stamina>=12){s.vy=6.6;s.stamina-=11;}
+ s.jumpHeld=jumping;
+ if(s.h>0||s.vy>0){s.vy-=14.7*DT;s.h=Math.max(0,s.h+s.vy*DT);if(!s.h)s.vy=0;}
+ const sprint=(input&GALLOP)&&s.stamina>0&&(ix||iz)&&s.stun===0;
+ s.stamina=clamp(s.stamina+(sprint?-23:12)*DT,0,100);
+ const speed=s.stun>0?1.3:sprint?12.6:7.0;
+ const x=clamp(s.x+ix/length*speed*DT,-1,EDGE+1),z=clamp(s.z+iz/length*speed*DT,-1,EDGE+1);
+ if(isAccessible(x,z)){s.x=x;s.z=z;}
+ else if(isAccessible(x,s.z))s.x=x;
+ else if(isAccessible(s.x,z))s.z=z;
+ if(ix||iz)s.heading=Math.atan2(ix,iz);
+ advanceTraffic(s);
+ if(collision(s)){
+  s.crashes++;
+  s.stun=1.2;
+  s.time=Math.max(0,s.time-4);
+  s.stamina=Math.max(0,s.stamina-14);
+  if(s.time<=0){s.done=true;return;}
+ }
+ if(Math.hypot(s.x-s.dx,s.z-s.dz)<2.75&&s.h<.6){
+  s.deliveries++;
+  if(s.mode==='single'){s.done=true;s.won=true;return;}
+  s.time=timer(s,route(s));
+ }
+}
+export const tokenReward = s => s.mode==='endless'?Math.floor(s.deliveries/milestones)*10:0;

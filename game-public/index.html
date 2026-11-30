@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#29222d">
+  <meta name="description" content="Race a horse through rush-hour traffic and deliver packages. Ride a free delivery or chain deliveries for Balagan tokens.">
+  <link rel="icon" type="image/svg+xml" href="/postmark.svg">
+  <link rel="stylesheet" href="/courier.css">
+  <title>No Telegram City · Balagan</title>
+  <script type="module" src="/courier.js"></script>
+</head>
+<body>
+  <main data-playing="false">
+    <header>
+      <a href="https://balagan.live/">← Balagan</a>
+      <a href="/" class="brand"><img src="/postmark.svg" alt="">No Telegram City</a>
+      <span id="rider"></span>
+    </header>
+    <section id="game" tabindex="-1" aria-label="3D courier game">
+      <canvas id="city" aria-label="A 3D city with a horse courier and moving cars"></canvas>
+      <div id="hud">
+        <dl class="ledger">
+          <div><dt>Time left</dt><dd id="timer">0:00</dd></div>
+          <div><dt>Delivered</dt><dd id="delivery">0/1</dd></div>
+          <div><dt>Stamina</dt><dd><progress id="stamina" value="100" max="100" aria-label="Horse stamina"></progress></dd></div>
+        </dl>
+        <div class="navigation">
+          <div class="address"><svg id="direction" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 21 21l-9-6-9 6z"/></svg><strong id="distance">0 m</strong></div>
+          <canvas id="map" width="116" height="116" aria-label="Map with your position in white and the delivery in gold"></canvas>
+        </div>
+        <div id="traffic-warning" aria-live="polite"></div>
+        <button type="button" id="stop" class="secondary" hidden>Dispatch</button>
+        <div class="touch-controls">
+          <div class="arrows" aria-label="Ride direction">
+            <button type="button" data-input="1" class="up" aria-label="Ride north">↑</button>
+            <button type="button" data-input="4" class="left" aria-label="Ride west">←</button>
+            <button type="button" data-input="2" class="down" aria-label="Ride south">↓</button>
+            <button type="button" data-input="8" class="right" aria-label="Ride east">→</button>
+          </div>
+          <div class="verbs">
+            <button type="button" data-input="32">Jump</button>
+            <button type="button" data-input="16">Gallop</button>
+          </div>
+        </div>
+      </div>
+      <section class="dispatch" id="dispatch" aria-labelledby="dispatch-title">
+        <div class="logo"><img src="/postmark.svg" alt=""></div>
+        <h1 id="dispatch-title">No Telegram City</h1>
+        <p>Get the package across town before time runs out. Follow the gold marker, watch the lights, and jump when traffic closes in.</p>
+        <div class="ride-actions">
+          <button type="button" id="single">Ride one delivery · Free</button>
+          <button type="button" id="endless" class="secondary">Ride endless · 10 tokens</button>
+        </div>
+        <p class="details">One delivery earns no tokens. In endless mode, every 30 deliveries in the same run earns 10 Balagan tokens.</p>
+        <p id="status" role="status"></p>
+      </section>
+      <section class="dispatch results" id="result" hidden aria-labelledby="result-title">
+        <h2 id="result-title">Package delivered</h2>
+        <p id="result-detail"></p>
+        <div class="ride-actions">
+          <button type="button" id="play-again">Ride again</button>
+          <button type="button" id="recover" hidden>Return to dispatch</button>
+          <button type="button" id="exit" class="secondary">Exit to menu</button>
+        </div>
+      </section>
+    </section>
+    <footer><span class="desktop-keys"><kbd>WASD</kbd> or <kbd>↔ ↑ ↓</kbd> Ride <span aria-hidden="true">·</span> <kbd>Shift</kbd> Gallop <span aria-hidden="true">·</span> <kbd>Space</kbd> Jump</span><span>A collision costs 4 seconds.</span></footer>
+  </main>
+</body>
+</html>

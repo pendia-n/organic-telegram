@@ -1,0 +1,212 @@
+import { begin,step,DT,EDGE,CELL,GRID,NORTH,SOUTH,WEST,EAST,GALLOP,JUMP } from '../game-public/ride-rules.js';
+import { createCityView } from './city-view.js';
+
+const root = document.querySelector('main');
+const canvas = document.querySelector('#city');
+const map = document.querySelector('#map');
+const mapCtx = map.getContext('2d');
+const dialog = document.querySelector('#dispatch');
+const status = document.querySelector('#status');
+const endButton = document.querySelector('#stop');
+const result = document.querySelector('#result');
+const latest = document.querySelector('#result-detail');
+const recover = document.querySelector('#recover');
+const timer = document.querySelector('#timer');
+const delivery = document.querySelector('#delivery');
+const distance = document.querySelector('#distance');
+const stamina = document.querySelector('#stamina');
+const direction = document.querySelector('#direction');
+const endless = document.querySelector('#endless');
+const hint = document.querySelector('#traffic-warning');
+const inputs = { ArrowUp:NORTH,KeyW:NORTH,ArrowDown:SOUTH,KeyS:SOUTH,ArrowLeft:WEST,KeyA:WEST,ArrowRight:EAST,KeyD:EAST,ShiftLeft:GALLOP,ShiftRight:GALLOP,Space:JUMP };
+const seed = () => crypto.getRandomValues(new Uint32Array(1))[0];
+
+let city;
+try { city=createCityView(canvas); }
+catch { status.textContent='This browser could not start 3D. Try a browser with WebGL enabled.'; }
+
+let preview=begin(58426), state=preview, signed=false, active=false, paid=false;
+let server=null, pending=[], sending=false, held=new Map(), last=performance.now(), elapsed=0, lastFlush=0, lastRender=0, recentHit=0, recentDelivery=0;
+let confirmedCrashes=0, confirmedDeliveries=0, outage=false;
+
+async function request(path, body){
+  const response=await fetch('/api/'+path, body ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)} : undefined);
+  if(!response.ok) throw new Error((await response.json().catch(()=>({}))).error || 'Could not reach dispatch. Try again.');
+  return response.json();
+}
+function readInput(){
+  let mask=0;
+  for(const input of held.values())mask|=input;
+  return mask;
+}
+function inputBit(name, mask){
+  if(mask)held.set(name,mask);
+  else held.delete(name);
+}
+function logoStatus(message){status.textContent=message;}
+function beginPlay(next, isPaid){
+  state=next;
+  confirmedCrashes=next.crashes;
+  confirmedDeliveries=next.deliveries;
+  recentHit=0;recentDelivery=0;held.clear();
+  paid=isPaid;active=!state.done;outage=false;elapsed=0;pending=[];
+  dialog.hidden=true;
+  result.hidden=true;
+  document.querySelector('#play-again').hidden=false;recover.hidden=true;
+  root.dataset.playing='true';
+  endButton.hidden=false;
+  logoStatus('');
+  if(state.done)complete();
+  document.querySelector('#game').focus({preventScroll:true});
+}
+function complete(){
+  if(!active&&result.hidden===false)return;
+  active=false;held.clear();
+  endButton.hidden=true;
+  result.hidden=false;
+  document.querySelector('#result-title').textContent=state.won?'Package delivered':server?.retired&&paid?'Run ended':'Time ran out';
+  const count=state.deliveries===1?'1 delivery':state.deliveries+' deliveries';
+  latest.textContent=paid?count+' · '+(server?.earned??0)+' tokens earned':state.won?'One delivery completed.':'Try timing your jump at the next crossing.';
+  document.querySelector('#play-again').textContent=paid?'Back to dispatch':'Ride again';
+}
+function returnToDispatch(){
+  active=false;state=preview;held.clear();result.hidden=true;endButton.hidden=true;
+  root.dataset.playing='false';dialog.hidden=false;
+  endless.textContent=!signed?'Sign in to ride endless':server?.state&&!server.state.done?'Resume endless run':'Ride endless · 10 tokens';
+  document.querySelector('#single').focus({preventScroll:true});
+}
+document.querySelector('#single').addEventListener('click',()=>{
+  if(!city)return;
+  server&& (endless.textContent=server.state.done?'Ride endless · 10 tokens':'Resume endless run');
+  beginPlay(begin(seed()),false);
+});
+endless.addEventListener('click',async()=>{
+  if(!city)return;
+  if(!signed){location.href='/auth/start';return;}
+  endless.disabled=true;
+  try {
+    const {ride}=await request('start',{previous:server?.id,launch:!server?.state||server.state.done});
+    server=ride;beginPlay(structuredClone(ride.state),true);
+  } catch(error){logoStatus(error.message);}
+  finally {endless.disabled=false;}
+});
+endButton.addEventListener('click',()=>{
+  returnToDispatch();
+});
+recover.addEventListener('click',returnToDispatch);
+document.querySelector('#play-again').addEventListener('click',()=>{
+  if(paid)returnToDispatch();
+  else beginPlay(begin(seed()),false);
+});
+document.querySelector('#exit').addEventListener('click',returnToDispatch);
+
+async function detectSession(){
+  try {
+    const session=await request('session');
+    signed=Boolean(session.username);
+    if(!signed){endless.textContent='Sign in to ride endless';return;}
+    document.querySelector('#rider').textContent=session.username;
+    const data=await request('status');
+    server=data.ride;
+    if(server&&!server.state.done)endless.textContent='Resume endless run';
+  }catch(error){logoStatus(error.message);}
+}
+detectSession();
+window.addEventListener('keydown',event=>{
+  if(!active||!inputs[event.code] || (event.code==='Space' && event.target.closest('button')))return;
+  event.preventDefault();
+  inputBit(event.code,inputs[event.code]);
+});
+window.addEventListener('keyup',event=>inputBit(event.code,0));
+window.addEventListener('blur',()=>held.clear());
+document.querySelectorAll('[data-input]').forEach(button=>{
+  const mask=Number(button.dataset.input);
+  button.addEventListener('pointerdown',event=>{
+    event.preventDefault();
+    if(!active)return;
+    button.setPointerCapture(event.pointerId);
+    inputBit(event.pointerId,mask);
+    button.dataset.held='true';
+  });
+  for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,event=>{
+    inputBit(event.pointerId,0);
+    button.dataset.held='false';
+  });
+});
+
+async function flush(now){
+  if(sending||!paid||!pending.length||outage)return;
+  sending=true;lastFlush=now;
+  const sentId=server.id;
+  const from=pending[0].tick,frames=pending.slice(0,24).map(action=>action.mask);
+  try {
+    const {ride}=await request('input',{id:sentId,from,frames});
+    if(!paid||server?.id!==sentId||!active&&dialog.hidden===false)return;
+    server=ride;
+    pending=pending.filter(action=>action.tick>=ride.state.tick);
+    state=structuredClone(ride.state);
+    for(const action of pending)step(state,action.mask);
+    if(ride.state.done)complete();
+  } catch(error){
+    if(server?.id!==sentId||!paid||!active)return;
+    outage=true;held.clear();
+    result.hidden=false;
+    document.querySelector('#result-title').textContent='Connection interrupted';
+    latest.textContent='Dispatch saved your last confirmed position. The delivery timer keeps running.';
+    document.querySelector('#play-again').hidden=true;
+    recover.hidden=false;
+  } finally {sending=false;}
+}
+
+function drawMap(){
+  const size=map.width, zoom=(size-16)/EDGE;
+  const x=value=>8+value*zoom;
+  mapCtx.clearRect(0,0,size,size);
+  mapCtx.strokeStyle='#746661';mapCtx.lineWidth=1;
+  mapCtx.beginPath();
+  for(let i=0;i<GRID;i++){
+    mapCtx.moveTo(x(i*CELL),8);mapCtx.lineTo(x(i*CELL),size-8);
+    mapCtx.moveTo(8,x(i*CELL));mapCtx.lineTo(size-8,x(i*CELL));
+  }
+  mapCtx.stroke();
+  mapCtx.fillStyle='#ffc761';
+  mapCtx.beginPath();mapCtx.arc(x(state.dx),x(state.dz),3.8,0,Math.PI*2);mapCtx.fill();
+  mapCtx.fillStyle='#f1f6fa';
+  mapCtx.beginPath();mapCtx.arc(x(state.x),x(state.z),2.8,0,Math.PI*2);mapCtx.fill();
+}
+function hud(now){
+  const seconds = Math.max(0,Math.ceil(state.time));
+  timer.textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+  timer.classList.toggle('urgent',seconds<=8);
+  delivery.textContent=state.mode==='single'?state.deliveries+'/1':state.deliveries+' · next '+(Math.floor(state.deliveries/30)+1)*30;
+  distance.textContent=Math.ceil(Math.hypot(state.x-state.dx,state.z-state.dz))+' m';
+  stamina.value=state.stamina;
+  let angle=Math.atan2(state.dx-state.x,-(state.dz-state.z));
+  direction.style.transform='rotate('+angle+'rad)';
+  if(state.crashes>confirmedCrashes){confirmedCrashes=state.crashes;recentHit=now;}
+  if(state.deliveries>confirmedDeliveries){confirmedDeliveries=state.deliveries;recentDelivery=now;}
+  hint.textContent=recentHit&&now-recentHit<1500?'Collision · 4 seconds lost':recentDelivery&&now-recentDelivery<1800?'Delivered · next address marked':'';
+  drawMap();
+}
+function render(now){
+  const dt=Math.min(.12,(now-last)/1000);last=now;
+  if(active&&!outage){
+    elapsed+=dt;
+    while(elapsed>=DT){
+      elapsed-=DT;
+      if(state.done||pending.length>=24)break;
+      const mask=readInput();
+      if(paid)pending.push({tick:state.tick,mask});
+      step(state,mask);
+    }
+    if(!paid&&state.done)complete();
+    if(paid&&(now-lastFlush>=450||state.done))void flush(now);
+  } else if(!active&&dialog.hidden===false){step(preview,0);if(preview.done)preview=begin(58426);state=preview;}
+
+  if(city)city.draw(state,dt,!active&&dialog.hidden===false);
+  if(now-lastRender>100){lastRender=now;hud(now);}
+  requestAnimationFrame(render);
+}
+recover.hidden = true;
+endButton.hidden = true;
+requestAnimationFrame(render);
