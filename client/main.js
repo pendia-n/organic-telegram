@@ -30,13 +30,14 @@ catch { status.textContent='This browser could not start 3D. Try a browser with 
 let preview=begin(58426), state=preview, signed=false, active=false, paid=false;
 let server=null, pending=[], sending=false, held=new Map(), last=performance.now(), elapsed=0, lastFlush=0, lastRender=0, recentHit=0, recentDelivery=0;
 let course=0;
+const label=(element,key)=>{element.dataset.l10n=key;element.textContent=window.balaganText?.(key)??key;};
 const halt=document.querySelector('#halt');
 function steer(mask){
   course=mask;
   document.querySelectorAll('[data-input]').forEach(button=>{if(Number(button.dataset.input)<16)button.setAttribute('aria-pressed', String(Number(button.dataset.input)===course));});
 }
 halt.addEventListener('click',()=>steer(0));
-document.querySelector('#music').addEventListener('click',event=>{event.currentTarget.textContent=music.toggle()?'Mute music':'Play music';});
+document.querySelector('#music').addEventListener('click',event=>{label(event.currentTarget,music.toggle()?'Mute music':'Play music');});
 let confirmedCrashes=0, confirmedDeliveries=0, outage=false;
 
 async function request(path, body){
@@ -76,20 +77,20 @@ function complete(){
   active=false;held.clear();steer(0);music.pause();
   endButton.hidden=true;
   result.hidden=false;
-  document.querySelector('#result-title').textContent=state.won?'Package delivered':server?.retired&&paid?'Run ended':'Time ran out';
+  label(document.querySelector('#result-title'),state.won?'Package delivered':server?.retired&&paid?'Run ended':'Time ran out');
   const count=state.deliveries===1?'1 delivery':state.deliveries+' deliveries';
   latest.textContent=paid?count+' · '+(server?.earned??0)+' tokens earned':state.won?'One delivery completed.':'Try timing your jump at the next crossing.';
-  document.querySelector('#play-again').textContent=paid?'Back to dispatch':'Ride again';
+  label(document.querySelector('#play-again'),paid?'Back to dispatch':'Ride again');
 }
 function returnToDispatch(){
   active=false;state=preview;held.clear();steer(0);music.pause();result.hidden=true;endButton.hidden=true;
   root.dataset.playing='false';dialog.hidden=false;
-  endless.textContent=!signed?'Sign in to ride endless':server?.state&&!server.state.done?'Resume endless run':'Ride endless · 10 tokens';
+  label(endless,!signed?'Sign in to ride endless':server?.state&&!server.state.done?'Resume endless run':'Ride endless · 10 tokens');
   document.querySelector('#single').focus({preventScroll:true});
 }
 document.querySelector('#single').addEventListener('click',()=>{
   if(!city)return;
-  server&& (endless.textContent=server.state.done?'Ride endless · 10 tokens':'Resume endless run');
+  if(server)label(endless,server.state.done?'Ride endless · 10 tokens':'Resume endless run');
   beginPlay(begin(seed()),false);
 });
 endless.addEventListener('click',async()=>{
@@ -116,11 +117,11 @@ async function detectSession(){
   try {
     const session=await request('session');
     signed=Boolean(session.username);
-    if(!signed){endless.textContent='Sign in to ride endless';return;}
+    if(!signed){label(endless,'Sign in to ride endless');return;}
     document.querySelector('#rider').textContent=session.username;
     const data=await request('status');
     server=data.ride;
-    if(server&&!server.state.done)endless.textContent='Resume endless run';
+    if(server&&!server.state.done)label(endless,'Resume endless run');
   }catch(error){logoStatus(error.message);}
 }
 detectSession();
