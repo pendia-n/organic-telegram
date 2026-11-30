@@ -221,7 +221,14 @@ export function createCityView(canvas) {
       elapsed+=dt;
       const isNew=lastState!==state&&(!lastState||state.tick<lastState.tick-20);
       lastState=state;
-      horse.group.position.set(state.x,state.h,state.z);
+      if(isNew||Math.hypot(horse.group.position.x-state.x,horse.group.position.z-state.z)>4){
+        horse.group.position.set(state.x,state.h,state.z);
+      }else{
+        const ease=1-Math.exp(-17*dt);
+        horse.group.position.x+=(state.x-horse.group.position.x)*ease;
+        horse.group.position.y+=(state.h-horse.group.position.y)*ease;
+        horse.group.position.z+=(state.z-horse.group.position.z)*ease;
+      }
       const angle=Math.atan2(Math.sin(state.heading-horse.group.rotation.y),Math.cos(state.heading-horse.group.rotation.y));
       horse.group.rotation.y+=angle*(1-Math.exp(-13*dt));
       const velocity=Math.min(13,Math.hypot(state.x-lastX,state.z-lastZ)/Math.max(dt,.005));

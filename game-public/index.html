@@ -30,6 +30,7 @@
           <canvas id="map" width="116" height="116" aria-label="Map with your position in white and the delivery in gold"></canvas>
         </div>
         <div id="traffic-warning" aria-live="polite"></div>
+        <button type="button" id="halt" class="secondary">Stop horse</button>
         <button type="button" id="stop" class="secondary" hidden>Dispatch</button>
         <div class="touch-controls">
           <div class="arrows" aria-label="Ride direction">
@@ -65,7 +66,7 @@
         </div>
       </section>
     </section>
-    <footer><span class="desktop-keys"><kbd>WASD</kbd> or <kbd>↔ ↑ ↓</kbd> Ride <span aria-hidden="true">·</span> <kbd>Shift</kbd> Gallop <span aria-hidden="true">·</span> <kbd>Space</kbd> Jump</span><span>A collision costs 4 seconds.</span></footer>
+    <footer><span class="desktop-keys"><kbd>WASD</kbd> or <kbd>↔ ↑ ↓</kbd> Ride <span aria-hidden="true">·</span> <kbd>Shift</kbd> Gallop <span aria-hidden="true">·</span> <kbd>Space</kbd> Jump</span><span>Tap a direction to keep riding. Press X to stop. A collision costs 4 seconds.</span><button type="button" id="music" class="secondary">Mute music</button></footer>
   </main>
 </body>
 </html>

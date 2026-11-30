@@ -1,5 +1,7 @@
 import { begin,step,DT,EDGE,CELL,GRID,NORTH,SOUTH,WEST,EAST,GALLOP,JUMP } from '../game-public/ride-rules.js';
 import { createCityView } from './city-view.js';
+import { score } from './music.js';
+const music=score('ride');
 
 const root = document.querySelector('main');
 const canvas = document.querySelector('#city');
@@ -27,6 +29,14 @@ catch { status.textContent='This browser could not start 3D. Try a browser with 
 
 let preview=begin(58426), state=preview, signed=false, active=false, paid=false;
 let server=null, pending=[], sending=false, held=new Map(), last=performance.now(), elapsed=0, lastFlush=0, lastRender=0, recentHit=0, recentDelivery=0;
+let course=0;
+const halt=document.querySelector('#halt');
+function steer(mask){
+  course=mask;
+  document.querySelectorAll('[data-input]').forEach(button=>{if(Number(button.dataset.input)<16)button.setAttribute('aria-pressed', String(Number(button.dataset.input)===course));});
+}
+halt.addEventListener('click',()=>steer(0));
+document.querySelector('#music').addEventListener('click',event=>{event.currentTarget.textContent=music.toggle()?'Mute music':'Play music';});
 let confirmedCrashes=0, confirmedDeliveries=0, outage=false;
 
 async function request(path, body){
@@ -35,7 +45,7 @@ async function request(path, body){
   return response.json();
 }
 function readInput(){
-  let mask=0;
+  let mask=course;
   for(const input of held.values())mask|=input;
   return mask;
 }
@@ -46,6 +56,8 @@ function inputBit(name, mask){
 function logoStatus(message){status.textContent=message;}
 function beginPlay(next, isPaid){
   state=next;
+  steer(0);
+  music.start();
   confirmedCrashes=next.crashes;
   confirmedDeliveries=next.deliveries;
   recentHit=0;recentDelivery=0;held.clear();
@@ -61,7 +73,7 @@ function beginPlay(next, isPaid){
 }
 function complete(){
   if(!active&&result.hidden===false)return;
-  active=false;held.clear();
+  active=false;held.clear();steer(0);music.pause();
   endButton.hidden=true;
   result.hidden=false;
   document.querySelector('#result-title').textContent=state.won?'Package delivered':server?.retired&&paid?'Run ended':'Time ran out';
@@ -70,7 +82,7 @@ function complete(){
   document.querySelector('#play-again').textContent=paid?'Back to dispatch':'Ride again';
 }
 function returnToDispatch(){
-  active=false;state=preview;held.clear();result.hidden=true;endButton.hidden=true;
+  active=false;state=preview;held.clear();steer(0);music.pause();result.hidden=true;endButton.hidden=true;
   root.dataset.playing='false';dialog.hidden=false;
   endless.textContent=!signed?'Sign in to ride endless':server?.state&&!server.state.done?'Resume endless run':'Ride endless · 10 tokens';
   document.querySelector('#single').focus({preventScroll:true});
@@ -113,9 +125,11 @@ async function detectSession(){
 }
 detectSession();
 window.addEventListener('keydown',event=>{
+  if(active && event.code==='KeyX'){steer(0);return;}
   if(!active||!inputs[event.code] || (event.code==='Space' && event.target.closest('button')))return;
   event.preventDefault();
-  inputBit(event.code,inputs[event.code]);
+  if(inputs[event.code]<16)steer(inputs[event.code]);
+  else inputBit(event.code,inputs[event.code]);
 });
 window.addEventListener('keyup',event=>inputBit(event.code,0));
 window.addEventListener('blur',()=>held.clear());
@@ -124,6 +138,7 @@ document.querySelectorAll('[data-input]').forEach(button=>{
   button.addEventListener('pointerdown',event=>{
     event.preventDefault();
     if(!active)return;
+    if(mask<16){steer(mask);return;}
     button.setPointerCapture(event.pointerId);
     inputBit(event.pointerId,mask);
     button.dataset.held='true';
