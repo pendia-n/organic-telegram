@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/courier.css">
   <title>No Telegram City · Balagan</title>
   <script type="module" src="/courier.js"></script>
-</head>
+<script src="https://balagan.live/locale.js" defer></script></head>
 <body>
   <main data-playing="false">
     <header>
@@ -21,17 +21,17 @@
       <canvas id="city" aria-label="A 3D city with a horse courier and moving cars"></canvas>
       <div id="hud">
         <dl class="ledger">
-          <div><dt>Time left</dt><dd id="timer">0:00</dd></div>
-          <div><dt>Delivered</dt><dd id="delivery">0/1</dd></div>
-          <div><dt>Stamina</dt><dd><progress id="stamina" value="100" max="100" aria-label="Horse stamina"></progress></dd></div>
+          <div><dt data-l10n="Time left">Time left</dt><dd id="timer">0:00</dd></div>
+          <div><dt data-l10n="Delivered">Delivered</dt><dd id="delivery">0/1</dd></div>
+          <div><dt data-l10n="Stamina">Stamina</dt><dd><progress id="stamina" value="100" max="100" aria-label="Horse stamina"></progress></dd></div>
         </dl>
         <div class="navigation">
           <div class="address"><svg id="direction" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 21 21l-9-6-9 6z"/></svg><strong id="distance">0 m</strong></div>
           <canvas id="map" width="116" height="116" aria-label="Map with your position in white and the delivery in gold"></canvas>
         </div>
         <div id="traffic-warning" aria-live="polite"></div>
-        <button type="button" id="halt" class="secondary">Stop horse</button>
-        <button type="button" id="stop" class="secondary" hidden>Dispatch</button>
+        <button type="button" id="halt" class="secondary" data-l10n="Stop horse">Stop horse</button>
+        <button type="button" id="stop" class="secondary" hidden data-l10n="Dispatch">Dispatch</button>
         <div class="touch-controls">
           <div class="arrows" aria-label="Ride direction">
             <button type="button" data-input="1" class="up" aria-label="Ride north">↑</button>
@@ -40,8 +40,8 @@
             <button type="button" data-input="8" class="right" aria-label="Ride east">→</button>
           </div>
           <div class="verbs">
-            <button type="button" data-input="32">Jump</button>
-            <button type="button" data-input="16">Gallop</button>
+            <button type="button" data-input="32" data-l10n="Jump">Jump</button>
+            <button type="button" data-input="16" data-l10n="Gallop">Gallop</button>
           </div>
         </div>
       </div>
@@ -57,7 +57,7 @@
         <p id="status" role="status"></p>
       </section>
       <section class="dispatch results" id="result" hidden aria-labelledby="result-title">
-        <h2 id="result-title">Package delivered</h2>
+        <h2 id="result-title" data-l10n="Package delivered">Package delivered</h2>
         <p id="result-detail"></p>
         <div class="ride-actions">
           <button type="button" id="play-again">Ride again</button>
@@ -66,7 +66,7 @@
         </div>
       </section>
     </section>
-    <footer><span class="desktop-keys"><kbd>WASD</kbd> or <kbd>↔ ↑ ↓</kbd> Ride <span aria-hidden="true">·</span> <kbd>Shift</kbd> Gallop <span aria-hidden="true">·</span> <kbd>Space</kbd> Jump</span><span>Tap a direction to keep riding. Press X to stop. A collision costs 4 seconds.</span><button type="button" id="music" class="secondary">Mute music</button></footer>
+    <footer><span class="desktop-keys"><kbd>WASD</kbd> or <kbd>↔ ↑ ↓</kbd> Ride <span aria-hidden="true">·</span> <kbd>Shift</kbd> Gallop <span aria-hidden="true">·</span> <kbd>Space</kbd> Jump</span><span>Tap a direction to keep riding. Press X to stop. A collision costs 4 seconds.</span><button type="button" id="music" class="secondary" data-l10n="Mute music">Mute music</button></footer>
   </main>
 </body>
 </html>
