@@ -1,10 +1,12 @@
-export const GRID=9, CELL=21, EDGE=(GRID-1)*CELL, DT=.05, ROAD=4.2;
+export const GRID=15, CELL=21, EDGE=(GRID-1)*CELL, DT=.05, ROAD=4.2;
 export const NORTH=1,SOUTH=2,WEST=4,EAST=8,GALLOP=16,JUMP=32;
 export const milestones=30;
-const CAR_COLUMNS=[0,2,4,6,8], CAR_ROWS=[1,2,4,5,7];
-const carLength=2.8, limit=EDGE+20;
+const legacyColumns=[0,2,4,6,8], legacyRows=[1,2,4,5,7];
+export const CAR_COLUMNS=[...legacyColumns,10,12,14], CAR_ROWS=[...legacyRows,9,10,12,14];
+const carLength=2.8, legacyEdge=8*CELL;
+const edgeFor=s=>s.expanded?EDGE:legacyEdge;
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
-const wrap=x=>((x+10)%limit+limit)%limit-10;
+const wrap=(x,limit)=>((x+10)%limit+limit)%limit-10;
 const nearGrid=n=>Math.abs(n-Math.round(n/CELL)*CELL);
 const isAccessible=(x,z)=>nearGrid(x)<ROAD+1.15||nearGrid(z)<ROAD+1.15;
 function random(s){
@@ -13,37 +15,40 @@ function random(s){
 }
 function route(s){
  const x0=Math.round(s.x/CELL),z0=Math.round(s.z/CELL);
+ const edge=edgeFor(s),grid=edge/CELL+1;
  for(let i=0;i<60;i++){
-  const xi=Math.floor(random(s)*GRID),zi=Math.floor(random(s)*GRID), length=Math.abs(xi-x0)+Math.abs(zi-z0);
-  if(length>=3&&length<8){s.dx=xi*CELL;s.dz=zi*CELL;return length;}
+  const xi=Math.floor(random(s)*grid),zi=Math.floor(random(s)*grid), length=Math.abs(xi-x0)+Math.abs(zi-z0);
+  if(length>=3&&length<(s.expanded?11:8)){s.dx=xi*CELL;s.dz=zi*CELL;return length;}
  }
- s.dx=x0>3?CELL:EDGE-CELL;s.dz=z0*CELL;
+ s.dx=x0>grid/2?CELL:edge-CELL;s.dz=z0*CELL;
  return Math.abs(s.dx-s.x)/CELL;
 }
 function traffic(s){
- const lanes=[];
+ const lanes=[], limit=EDGE+20;
  for(const [axis,rows] of [['x',CAR_ROWS],['z',CAR_COLUMNS]]){
   for(const row of rows)for(const direction of [-1,1]){
-   const cars=Array.from({length:6},(_,i)=>({
-    d:wrap(i*limit/6+random(s)*9),speed:0,base:6.5+random(s)*4,hue:Math.floor(random(s)*8),
+   const count=laneTraffic(s);
+   const cars=Array.from({length:count},(_,i)=>({
+    d:wrap(i*limit/count+random(s)*9,limit),speed:0,base:6.5+random(s)*4,hue:Math.floor(random(s)*8),
    }));
-   lanes.push({axis,row,direction,cars});
+   lanes.push({axis,row,direction,cars,edge:EDGE});
   }
  }
  return lanes;
 }
+function laneTraffic(s){return 6+Math.floor(random(s)*4);}
 export function begin(seed,mode='single'){
- const s={rng:seed>>>0||1,mode,tick:0,x:CELL*4,z:CELL*4,h:0,vy:0,heading:Math.PI,jumpHeld:false,
+ const s={expanded:true,rng:seed>>>0||1,mode,tick:0,x:CELL*4,z:CELL*4,h:0,vy:0,heading:Math.PI,jumpHeld:false,
   stamina:100,deliveries:0,passenger:seed>>>0&7,handoff:0,crashes:0,time:0,stun:0,done:false,won:false,dx:0,dz:0,lanes:[]};
  s.lanes=traffic(s);s.time=timer(s,route(s));
  return s;
 }
 function timer(s,distance){
  const density=s.mode==='endless'?Math.min(11,s.deliveries*.15):0;
- return Math.max(25,25+distance*CELL/5.6-density);
+ return s.expanded?45+distance*CELL/5.15-density:Math.max(25,25+distance*CELL/5.6-density);
 }
 function progress(lane,car){
- return lane.direction===1?car.d:EDGE-car.d;
+ return lane.direction===1?car.d:(lane.edge??legacyEdge)-car.d;
 }
 export function carPose(lane,car){
  const p=progress(lane,car),fixed=lane.row*CELL+lane.direction*1.72;
@@ -55,6 +60,7 @@ export function lightOpen(row,col,axis,tick){
 }
 function advanceTraffic(s){
  for(const lane of s.lanes){
+  const limit=(lane.edge??legacyEdge)+20;
   const sorted=[...lane.cars].sort((a,b)=>a.d-b.d);
   for(let i=0;i<sorted.length;i++){
    const car=sorted[i], ahead=sorted[(i+1)%sorted.length];
@@ -62,13 +68,13 @@ function advanceTraffic(s){
    const direction=lane.direction,actual=progress(lane,car);
    const nearing=direction===1?Math.ceil((actual+.05)/CELL):Math.floor((actual-.05)/CELL);
    const lightDistance=(nearing*CELL-actual)*direction;
-   const sharedRoad=lane.axis==='x'?CAR_COLUMNS:CAR_ROWS;
+   const sharedRoad=lane.axis==='x'?(s.expanded?CAR_COLUMNS:legacyColumns):(s.expanded?CAR_ROWS:legacyRows);
    const [row,col]=lane.axis==='x'?[lane.row,nearing]:[nearing,lane.row];
    const red=sharedRoad.includes(nearing)&&!lightOpen(row,col,lane.axis,s.tick)&&lightDistance>2.7&&lightDistance<9;
    const desired=Math.min(car.base,Math.max(0,(gap-carLength-1.1)*1.8),red?Math.max(0,(lightDistance-3.2)*2.4):40);
    car.speed+=clamp(desired-car.speed,-18*DT,5.5*DT);
   }
-  for(const car of lane.cars)car.d=wrap(car.d+car.speed*DT);
+  for(const car of lane.cars)car.d=wrap(car.d+car.speed*DT,limit);
  }
 }
 function collision(s){
@@ -103,7 +109,8 @@ export function step(s,input=0){
  const sprint=(input&GALLOP)&&s.stamina>0&&(ix||iz)&&s.stun===0;
  s.stamina=clamp(s.stamina+(sprint?-23:12)*DT,0,100);
  const speed=s.stun>0?1.3:sprint?12.6:7.0;
- const x=clamp(s.x+ix/length*speed*DT,-1,EDGE+1),z=clamp(s.z+iz/length*speed*DT,-1,EDGE+1);
+ const edge=edgeFor(s);
+ const x=clamp(s.x+ix/length*speed*DT,-1,edge+1),z=clamp(s.z+iz/length*speed*DT,-1,edge+1);
  if(isAccessible(x,z)){s.x=x;s.z=z;}
  else if(isAccessible(x,s.z))s.x=x;
  else if(isAccessible(s.x,z))s.z=z;

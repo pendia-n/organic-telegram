@@ -171,12 +171,12 @@ async function flush(now){
 }
 
 function drawMap(){
-  const size=map.width, zoom=(size-16)/EDGE;
+  const size=map.width, grid=state.expanded?GRID:9, edge=state.expanded?EDGE:CELL*8, zoom=(size-16)/edge;
   const x=value=>8+value*zoom;
   mapCtx.clearRect(0,0,size,size);
   mapCtx.strokeStyle='#746661';mapCtx.lineWidth=1;
   mapCtx.beginPath();
-  for(let i=0;i<GRID;i++){
+  for(let i=0;i<grid;i++){
     mapCtx.moveTo(x(i*CELL),8);mapCtx.lineTo(x(i*CELL),size-8);
     mapCtx.moveTo(8,x(i*CELL));mapCtx.lineTo(size-8,x(i*CELL));
   }
@@ -213,9 +213,13 @@ function render(now){
     }
     if(!paid&&state.done)complete();
     if(paid&&(now-lastFlush>=450||state.done))void flush(now);
-  } else if(!active&&dialog.hidden===false){step(preview,0);if(preview.done)preview=begin(58426);state=preview;}
+  } else if(!active&&dialog.hidden===false){
+    elapsed+=dt;
+    while(elapsed>=DT){elapsed-=DT;step(preview,0);if(preview.done)preview=begin(58426);}
+    state=preview;
+  }
 
-  if(city)city.draw(state,dt,!active&&dialog.hidden===false);
+  if(city&&!document.hidden)city.draw(state,dt,!active&&dialog.hidden===false);
   if(now-lastRender>100){lastRender=now;hud(now);}
   requestAnimationFrame(render);
 }

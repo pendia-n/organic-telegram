@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { buildHorse, animateHorse } from './horse.js';
 import { mulberry32 } from './rng.js';
-import { CELL, EDGE, ROAD, GRID, carPose, lightOpen } from '../game-public/ride-rules.js';
+import { CELL, EDGE, ROAD, GRID, CAR_ROWS, CAR_COLUMNS, carPose, lightOpen } from '../game-public/ride-rules.js';
 
 const sceneColor = 0xa8cddd;
 const carPaint = [0xd66a4b,0x7da6b0,0xbaac94,0x3b4b62,0xe7ac50,0x6b997f,0xe8ddd1,0x926b96];
@@ -78,6 +78,7 @@ function instances(scene, geometry, material, shapes) {
     mat.position.set(x,y,z); mat.scale.set(w,h,d); mat.rotation.set(0,yaw,0); mat.updateMatrix();
     group.setMatrixAt(i, mat.matrix);
   });
+  group.computeBoundingSphere();
   scene.add(group);
 }
 
@@ -99,17 +100,20 @@ function buildCity(scene) {
     const x = (col+.5)*CELL, z = (row+.5)*CELL;
     if (rand() > .13) {
       const w = 9+rand()*2.2,d = 9+rand()*2.2;
-      const floors = 2+Math.floor(rand()*3);
+      const district=(Math.floor(row/4)+Math.floor(col/4)*2)%4;
+      const floors=1+Math.floor(rand()*3)+(district===2?2:0);
       const h = 2.45 + floors*1.52;
-      const tone = Math.floor(rand()*walls.length);
+      const tone=(district+Math.floor(rand()*3))%walls.length;
       lots[tone].push([x,h/2,z,w,h,d]);
       cap.push([x,h+.18,z,w+.38,.34,d+.38],[x,h-.28,z,w+.19,.13,d+.19]);
       buildings.push(new THREE.Box3(new THREE.Vector3(x-w/2-.22,0,z-d/2-.22), new THREE.Vector3(x+w/2+.22,h+.45,z+d/2+.22)));
+      if(district===0)cap.push([x,h+.55,z,w*.82,.73,d*.12]);
+      if(district===2)lots[tone].push([x-w*.24,h+1.1,z-d*.24,w*.33,2.2,d*.36]);
       for (let side=0;side<4;side++) {
         const yaw=side*Math.PI/2, sin=Math.sin(yaw), cos=Math.cos(yaw);
         const width=side%2?d:w, depth=side%2?w:d;
         const place=(parts, along, y, outset, sx, sy, sz)=>parts.push([x+along*cos+(depth/2+outset)*sin,y,z-along*sin+(depth/2+outset)*cos,sx,sy,sz,yaw]);
-        for(let column=-1;column<=1;column++) {
+        for(let column=-(district===3?0:1);column<=(district===3?0:1);column++) {
           const along=column*width*.265;
           for(let level=0;level<floors;level++) {
             const y=3.12+level*1.52;
@@ -166,7 +170,7 @@ function vehicle(i, hue) {
 
 function makeSignals(scene) {
   const signals = [];
-  for (const row of [1,2,4,5,7]) for (const col of [0,2,4,6,8]) {
+  for (const row of CAR_ROWS) for (const col of CAR_COLUMNS) {
     const x = col*CELL,z=row*CELL;
     const lights = [];
     for (const [axis,px,pz] of [['x',x+3.95,z-3.95],['z',x-3.95,z+3.95]]) {
@@ -185,7 +189,7 @@ function makeSignals(scene) {
 }
 
 export function createCityView(canvas) {
-  const renderer = new THREE.WebGLRenderer({canvas, antialias: true});
+  const renderer = new THREE.WebGLRenderer({canvas, antialias: false, powerPreference: 'high-performance'});
   const displayRatio=Math.min(1.65,window.devicePixelRatio||1);
   let pixelRatio=displayRatio;
   renderer.setPixelRatio(pixelRatio);
@@ -194,7 +198,7 @@ export function createCityView(canvas) {
   renderer.toneMappingExposure = 1.18;
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(sceneColor,36,105);
-  const camera = new THREE.PerspectiveCamera(47,1,.18,160);
+  const camera = new THREE.PerspectiveCamera(47,1,.18,120);
   const target = new THREE.Vector3(), followOrigin = new THREE.Vector3();
   const aim = new THREE.Vector3(), hit = new THREE.Vector3();
   const viewRay = new THREE.Ray();
@@ -206,6 +210,14 @@ export function createCityView(canvas) {
   const signals = makeSignals(scene);
   const horse = buildHorse(mulberry32(774));
   scene.add(horse.group);
+  const passenger=new THREE.Group(), coat=paint(0xdb7051), hat=paint(0x714648);
+  const head=new THREE.SphereGeometry(.20,12,8);
+  passenger.position.set(0,1.56,-.52);
+  passenger.add(box(coat,0,.26,0,.48,.60,.39,round),box(warm,0,.71,0,1,1,1,head),
+    box(hat,0,.88,0,.50,.085,.45,round),box(hat,0,.97,0,.33,.15,.31,round));
+  for(const x of [-.25,.25])passenger.add(box(dark,x,-.18,.08,.105,.48,.14,round));
+  horse.group.add(passenger);
+  let currentPassenger=-1;
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(1.05,22),new THREE.MeshBasicMaterial({color:0x211e27,transparent:true,opacity:.36,depthWrite:false}));
   shadow.rotation.x=-Math.PI/2;shadow.scale.y=1.75;scene.add(shadow);
 
@@ -277,6 +289,13 @@ export function createCityView(canvas) {
       speed+=(velocity-speed)*(1-Math.exp(-8*dt));lastX=state.x;lastZ=state.z;
       stride=(stride+dt*speed*1.65)%(2*Math.PI);
       animateHorse(horse,stride,speed,elapsed);
+      passenger.visible=state.handoff<=0;
+      passenger.position.y=1.56+Math.sin(stride*2)*.048*Math.min(1,speed/4);
+      if(currentPassenger!==state.passenger){
+        currentPassenger=state.passenger;
+        coat.color.setHex(carPaint[currentPassenger%carPaint.length]);
+        hat.color.setHex(carPaint[(currentPassenger+4)%carPaint.length]);
+      }
       horse.group.rotation.z+=(-Math.max(-.18,Math.min(.18,angle*.32))*Math.min(1,speed/5)-horse.group.rotation.z)*(1-Math.exp(-11*dt));
       const position=horse.group.position;
       const landed=previousHeight>.08&&state.h<=.08;
@@ -307,15 +326,19 @@ export function createCityView(canvas) {
       let i=0;
       for(const lane of state.lanes)for(const car of lane.cars){
         const pose=carPose(lane,car);
-        if(!cars[i]){cars[i]=vehicle(i,car.hue);scene.add(cars[i]);}
-        const model=cars[i++], jump=Math.hypot(model.position.x-pose.x,model.position.z-pose.z)>4;
-        model.visible=Math.hypot(pose.x-state.x,pose.z-state.z)<70;
+        const index=i++;
+        const close=Math.abs(pose.x-state.x)<59&&Math.abs(pose.z-state.z)<59;
+        if(!close){if(cars[index])cars[index].visible=false;continue;}
+        if(!cars[index]){cars[index]=vehicle(index,car.hue);scene.add(cars[index]);}
+        const model=cars[index], jump=!model.visible||Math.hypot(model.position.x-pose.x,model.position.z-pose.z)>4;
+        model.visible=true;
         const move=jump||isNew?1:1-Math.exp(-24*dt);
         model.position.x+=(pose.x-model.position.x)*move;
         model.position.z+=(pose.z-model.position.z)*move;
         model.rotation.y=pose.heading;
       }
-      for(const {row,col,lights} of signals) for(const {axis,bulb} of lights){
+      for(const model of cars.slice(i))if(model)model.visible=false;
+      for(const {row,col,lights} of signals) if(Math.abs(row*CELL-state.z)<64&&Math.abs(col*CELL-state.x)<64) for(const {axis,bulb} of lights){
         bulb.color.set(lightOpen(row,col,axis,state.tick)?0x8ee5ae:0xf87b6b);
       }
       const portrait=canvas.clientWidth<620;
@@ -336,7 +359,7 @@ export function createCityView(canvas) {
         let clear=aim.length();
         viewRay.set(followOrigin,aim.normalize());
         for(const building of buildings){
-          if(viewRay.intersectBox(building,hit))clear=Math.min(clear,Math.max(1.6,hit.distanceTo(followOrigin)-.72));
+          if(Math.abs(building.min.x-state.x)<26&&Math.abs(building.min.z-state.z)<32&&viewRay.intersectBox(building,hit))clear=Math.min(clear,Math.max(1.6,hit.distanceTo(followOrigin)-.72));
         }
         return clear;
       }
