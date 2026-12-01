@@ -186,7 +186,9 @@ function makeSignals(scene) {
 
 export function createCityView(canvas) {
   const renderer = new THREE.WebGLRenderer({canvas, antialias: true});
-  renderer.setPixelRatio(Math.min(1.65, window.devicePixelRatio));
+  const displayRatio=Math.min(1.65,window.devicePixelRatio||1);
+  let pixelRatio=displayRatio;
+  renderer.setPixelRatio(pixelRatio);
   renderer.setClearColor(sceneColor);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.18;
@@ -238,6 +240,7 @@ export function createCityView(canvas) {
   compass.add(marker); scene.add(compass);
   const cars = [];
   let pinned=false, lastState, elapsed=0, lastX=0,lastZ=0,speed=0, cameraDistance=0, cameraBack=0;
+  let smoothFrame=1/60,qualityElapsed=0;
   const resize = new ResizeObserver(()=>{
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if (w&&h) {renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
@@ -247,6 +250,17 @@ export function createCityView(canvas) {
   return {
     draw(state,dt,preview=false){
       elapsed+=dt;
+      if(!preview&&dt>0&&dt<.09){
+        smoothFrame+=(dt-smoothFrame)*(1-Math.exp(-1.6*dt));
+        qualityElapsed+=dt;
+        if(qualityElapsed>=2){
+          qualityElapsed=0;
+          const minRatio=Math.min(displayRatio,.85);
+          const next=smoothFrame>.026?Math.max(minRatio,pixelRatio-.12):
+            smoothFrame<.018?Math.min(displayRatio,pixelRatio+.06):pixelRatio;
+          if(next!==pixelRatio){pixelRatio=next;renderer.setPixelRatio(pixelRatio);}
+        }
+      }
       const isNew=lastState!==state&&(!lastState||state.tick<lastState.tick-20);
       lastState=state;
       if(isNew||Math.hypot(horse.group.position.x-state.x,horse.group.position.z-state.z)>4){
