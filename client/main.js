@@ -197,7 +197,7 @@ function hud(now){
   direction.style.transform='rotate('+angle+'rad)';
   if(state.crashes>confirmedCrashes){confirmedCrashes=state.crashes;recentHit=now;}
   if(state.deliveries>confirmedDeliveries){confirmedDeliveries=state.deliveries;recentDelivery=now;}
-  hint.textContent=recentHit&&now-recentHit<1500?'Collision · 4 seconds lost':recentDelivery&&now-recentDelivery<1800?'Delivered · next address marked':'';
+  hint.textContent=state.handoff>0?'Picking up the next passenger…':recentHit&&now-recentHit<1500?'Collision · 4 seconds lost':recentDelivery&&now-recentDelivery<1800?'Passenger aboard · next stop marked':'';
   drawMap();
 }
 function render(now){

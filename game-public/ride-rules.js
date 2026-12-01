@@ -34,13 +34,13 @@ function traffic(s){
 }
 export function begin(seed,mode='single'){
  const s={rng:seed>>>0||1,mode,tick:0,x:CELL*4,z:CELL*4,h:0,vy:0,heading:Math.PI,jumpHeld:false,
-  stamina:100,deliveries:0,crashes:0,time:0,stun:0,done:false,won:false,dx:0,dz:0,lanes:[]};
+  stamina:100,deliveries:0,passenger:seed>>>0&7,handoff:0,crashes:0,time:0,stun:0,done:false,won:false,dx:0,dz:0,lanes:[]};
  s.lanes=traffic(s);s.time=timer(s,route(s));
  return s;
 }
 function timer(s,distance){
  const density=s.mode==='endless'?Math.min(11,s.deliveries*.15):0;
- return Math.max(14,14+distance*CELL/6.1-density);
+ return Math.max(25,25+distance*CELL/5.6-density);
 }
 function progress(lane,car){
  return lane.direction===1?car.d:EDGE-car.d;
@@ -82,6 +82,15 @@ function collision(s){
 export function step(s,input=0){
  if(s.done)return;
  s.tick++;
+ if(s.handoff>0){
+  s.handoff=Math.max(0,s.handoff-DT);
+  advanceTraffic(s);
+  if(s.handoff===0){
+   s.passenger=Math.floor(random(s)*8);
+   s.time=timer(s,route(s));
+  }
+  return;
+ }
  s.time-=DT;
  if(s.time<=0){s.time=0;s.done=true;return;}
  s.stun=Math.max(0,s.stun-DT);
@@ -110,7 +119,7 @@ export function step(s,input=0){
  if(Math.hypot(s.x-s.dx,s.z-s.dz)<2.75&&s.h<.6){
   s.deliveries++;
   if(s.mode==='single'){s.done=true;s.won=true;return;}
-  s.time=timer(s,route(s));
+  s.handoff=1.15;
  }
 }
 export const tokenReward = s => s.mode==='endless'?Math.floor(s.deliveries/milestones)*10:0;
