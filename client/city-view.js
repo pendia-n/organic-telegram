@@ -1,9 +1,10 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { buildHorse, animateHorse } from './horse.js';
 import { mulberry32 } from './rng.js';
 import { CELL, EDGE, ROAD, GRID, carPose, lightOpen } from '../game-public/ride-rules.js';
 
-const sceneColor = 0xb5826e;
+const sceneColor = 0xa8cddd;
 const carPaint = [0xd66a4b,0x7da6b0,0xbaac94,0x3b4b62,0xe7ac50,0x6b997f,0xe8ddd1,0x926b96];
 const unit = new THREE.BoxGeometry(1, 1, 1);
 const paint = color => new THREE.MeshStandardMaterial({ color, roughness: .82 });
@@ -72,22 +73,25 @@ function facade(rand, base, cols) {
   canvas.width = 96; canvas.height = 180;
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = base; ctx.fillRect(0, 0, 96, 180);
-  for (let y = 4; y < 180; y += 6) {
-    ctx.fillStyle = y % 12 === 4 ? '#34293725' : '#f9cdb026';
-    ctx.fillRect(0, y, 96, 1.3);
-  }
-  for (let y = 8; y < 156; y += 25) {
-    for (let i = 0; i < cols; i++) {
-      const w = 80 / cols, x = 8 + i * w;
-      ctx.fillStyle = '#322e39'; ctx.fillRect(x, y, w - 5, 17);
-      ctx.fillStyle = rand() < .55 ? '#ffc380' : '#62798b';
-      ctx.fillRect(x + 2, y + 2, w - 9, 12);
-      ctx.fillStyle = '#372c37a6'; ctx.fillRect(x+w*.4,y+2,2,12);
-      ctx.fillStyle = '#e5b4a19c'; ctx.fillRect(x-1,y+16,w-3,2);
+  const trim='#fff1d2';
+  for(let y=9;y<139;y+=31){
+    for(let i=0;i<cols;i++){
+      const span=82/cols,x=7+i*span,w=span-5;
+      ctx.fillStyle=trim;ctx.beginPath();
+      ctx.roundRect(x,y,w,24,[w*.5,w*.5,2,2]);ctx.fill();
+      ctx.fillStyle=rand()<.25?'#ecc06f':'#466e87';ctx.beginPath();
+      ctx.roundRect(x+2,y+2,w-4,19,[(w-4)*.5,(w-4)*.5,1,1]);ctx.fill();
+      ctx.fillStyle='#cee6ee80';ctx.fillRect(x+4,y+11,w*.25,6);
+      ctx.fillStyle=trim;ctx.fillRect(x+w/2-.6,y+5,1.2,17);
+      ctx.fillRect(x-1,y+22,w+2,2);
     }
   }
-  ctx.fillStyle = '#332e3a'; ctx.fillRect(0,159,96,21);
-  ctx.fillStyle = '#c3a78d'; ctx.fillRect(12,162,72,4);
+  ctx.fillStyle='#f4dba9';ctx.fillRect(0,142,96,38);
+  ctx.fillStyle='#284d62';
+  for(let i=0;i<3;i++){ctx.beginPath();ctx.roundRect(5+i*30,152,26,28,3);ctx.fill();}
+  ctx.fillStyle='#fff5d8';ctx.beginPath();ctx.roundRect(6,140,84,11,4);ctx.fill();
+  ctx.fillStyle='#573744';ctx.font='bold 8px sans-serif';ctx.textAlign='center';
+  ctx.fillText(['CAFÉ','BAKERY','FLOWERS','BOOKS','MARKET'][Math.floor(rand()*5)],48,148);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   return new THREE.MeshStandardMaterial({ map: texture, roughness: .93 });
@@ -105,7 +109,7 @@ function instances(scene, geometry, material, shapes) {
 
 function buildCity(scene) {
   const rand = mulberry32(61828);
-  const colors = ['#8b5c56','#ae7d68','#646d80','#9d847a','#886477','#84736b'];
+  const colors = ['#d84956','#e6a739','#478daa','#a45a99','#71a77b','#e87949'];
   const walls = colors.map((color, i) => facade(rand, color, i % 3 + 2));
   const lots = walls.map(() => []);
   const cap = [], trunks = [], trees = [], lamps = [], bulbs = [], awnings = [], buildings = [];
@@ -115,7 +119,7 @@ function buildCity(scene) {
   for (let row=0;row<GRID-1;row++) for (let col=0;col<GRID-1;col++) {
     const x = (col+.5)*CELL, z = (row+.5)*CELL;
     if (rand() > .13) {
-      const w = 10+rand()*2,d = 10+rand()*2,h = 4+rand()*5+Math.pow(rand(),2.55)*16;
+      const w = 10+rand()*2,d = 10+rand()*2,h = 4.5+rand()*3+Math.pow(rand(),3)*5;
       lots[Math.floor(rand()*walls.length)].push([x,h/2,z,w,h,d]);
       cap.push([x,h+.21,z,w+.25,.42,d+.25],[x+.9,h+.75,z-1.2,3.1,1.4,2.2]);
       buildings.push(new THREE.Box3(new THREE.Vector3(x-w/2-.22,0,z-d/2-.22), new THREE.Vector3(x+w/2+.22,h+.45,z+d/2+.22)));
@@ -127,13 +131,14 @@ function buildCity(scene) {
     const lx=col*CELL+4.95, lz=row*CELL+4.95;
     lamps.push([lx,1.8,lz,.14,3.6,.14]); bulbs.push([lx,3.64,lz,.52,.27,.52]);
   }
-  lots.forEach((shapes,i)=>instances(scene,unit,walls[i],shapes));
+  const rounded=new RoundedBoxGeometry(1,1,1,2,.055);
+  lots.forEach((shapes,i)=>instances(scene,rounded,walls[i],shapes));
   instances(scene,unit,paint(0x5f5057),cap);
   instances(scene,unit,warm,trunks);
   instances(scene,new THREE.IcosahedronGeometry(1,1),paint(0x4f7163),trees);
   instances(scene,unit,steel,lamps);
   instances(scene,unit,headlamp,bulbs);
-  instances(scene,unit,paint(0xce8f62),awnings);
+  instances(scene,rounded,paint(0xf0b346),awnings);
   return buildings;
 }
 
@@ -186,7 +191,7 @@ export function createCityView(canvas) {
   const target = new THREE.Vector3(), followOrigin = new THREE.Vector3();
   const aim = new THREE.Vector3(), hit = new THREE.Vector3();
   const viewRay = new THREE.Ray();
-  scene.add(new THREE.HemisphereLight(0xffd4b9,0x6b647b,2.35));
+  scene.add(new THREE.HemisphereLight(0xffeddb,0x91a7bc,2.35));
   const sun = new THREE.DirectionalLight(0xffdfaf,2.7);
   sun.position.set(-20,28,-24);
   scene.add(sun);
@@ -297,7 +302,7 @@ export function createCityView(canvas) {
         bulb.color.set(lightOpen(row,col,axis,state.tick)?0x8ee5ae:0xf87b6b);
       }
       const portrait=canvas.clientWidth<620;
-      const rise=portrait?13.8:10.8, back=portrait?10.5:13;
+      const rise=portrait?10.6:8.4, back=portrait?11.8:13.8;
       const follow=1-Math.exp(-10*dt);
       if(!pinned||isNew){
         followOrigin.set(state.x,1.9,state.z);target.copy(followOrigin);
