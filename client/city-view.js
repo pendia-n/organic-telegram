@@ -199,6 +199,26 @@ export function createCityView(canvas) {
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(1.05,22),new THREE.MeshBasicMaterial({color:0x211e27,transparent:true,opacity:.36,depthWrite:false}));
   shadow.rotation.x=-Math.PI/2;shadow.scale.y=1.75;scene.add(shadow);
 
+  const dustGeometry = new THREE.IcosahedronGeometry(1,0);
+  const dust = Array.from({length:24},()=>{
+    const material = new THREE.MeshBasicMaterial({color:0xe9c5a0,transparent:true,opacity:0,depthWrite:false});
+    const mesh = new THREE.Mesh(dustGeometry,material);
+    mesh.visible = false;
+    scene.add(mesh);
+    return {mesh,age:1,vx:0,vz:0};
+  });
+  let dustIndex=0, dustClock=0, stride=0, previousHeight=0;
+  function kickDust(x,z,heading,landing){
+    const puff=dust[dustIndex++%dust.length];
+    const spread=(Math.random()-.5)*1.25;
+    puff.age=0;
+    puff.vx=-Math.sin(heading)*1.1+Math.cos(heading)*spread;
+    puff.vz=-Math.cos(heading)*1.1-Math.sin(heading)*spread;
+    puff.mesh.position.set(x+spread,.07,z);
+    puff.mesh.scale.setScalar(landing ? .16 : .085);
+    puff.mesh.visible=true;
+  }
+
   const compass = new THREE.Group();
   const rings = new THREE.Group();
   for (const radius of [1.68,2.27]) {
@@ -233,8 +253,29 @@ export function createCityView(canvas) {
       horse.group.rotation.y+=angle*(1-Math.exp(-13*dt));
       const velocity=Math.min(13,Math.hypot(state.x-lastX,state.z-lastZ)/Math.max(dt,.005));
       speed+=(velocity-speed)*(1-Math.exp(-8*dt));lastX=state.x;lastZ=state.z;
-      animateHorse(horse,elapsed,speed);
-      shadow.position.set(state.x,.025,state.z);
+      stride+=dt*Math.min(1.7,speed*.19);
+      animateHorse(horse,stride,speed);
+      horse.group.rotation.z+=(-Math.max(-.18,Math.min(.18,angle*.32))*Math.min(1,speed/5)-horse.group.rotation.z)*(1-Math.exp(-11*dt));
+      const position=horse.group.position;
+      const landed=previousHeight>.08&&state.h<=.08;
+      previousHeight=state.h;
+      dustClock+=dt;
+      if(!preview&&state.h<.08&&(landed||speed>3&&dustClock>.11)){
+        kickDust(position.x,position.z,horse.group.rotation.y,landed);
+        if(landed)kickDust(position.x,position.z,horse.group.rotation.y,true);
+        dustClock=0;
+      }
+      for(const puff of dust){
+        if(!puff.mesh.visible)continue;
+        puff.age+=dt;
+        puff.mesh.visible=puff.age<.42;
+        puff.mesh.position.x+=puff.vx*dt;
+        puff.mesh.position.z+=puff.vz*dt;
+        puff.mesh.position.y+=dt*.32;
+        puff.mesh.scale.addScalar(dt*.34);
+        puff.mesh.material.opacity=Math.max(0,.35*(1-puff.age/.42));
+      }
+      shadow.position.set(position.x,.025,position.z);
       shadow.material.opacity= .36-state.h*.09;
       compass.position.set(state.dx,.075,state.dz);
       rings.scale.setScalar(1+Math.sin(elapsed*2.6)*.07);
