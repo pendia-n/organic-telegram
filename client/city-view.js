@@ -7,6 +7,9 @@ import { CELL, EDGE, ROAD, GRID, carPose, lightOpen } from '../game-public/ride-
 const sceneColor = 0xa8cddd;
 const carPaint = [0xd66a4b,0x7da6b0,0xbaac94,0x3b4b62,0xe7ac50,0x6b997f,0xe8ddd1,0x926b96];
 const unit = new THREE.BoxGeometry(1, 1, 1);
+const round = new RoundedBoxGeometry(1,1,1,3,.14);
+const wheel = new THREE.CylinderGeometry(.5,.5,1,14);
+wheel.rotateZ(Math.PI/2);
 const paint = color => new THREE.MeshStandardMaterial({ color, roughness: .82 });
 const dark = paint(0x26242a);
 const warm = paint(0x996238);
@@ -17,8 +20,8 @@ const brake = new THREE.MeshBasicMaterial({ color: 0xe86745 });
 const pulseMat = new THREE.MeshBasicMaterial({ color: 0xffc65e, transparent: true, opacity: .85, depthWrite: false });
 const mat = new THREE.Object3D();
 
-function box(material, x, y, z, w, h, l) {
-  const mesh = new THREE.Mesh(unit, material);
+function box(material, x, y, z, w, h, l, geometry = unit) {
+  const mesh = new THREE.Mesh(geometry, material);
   mesh.position.set(x, y, z);
   mesh.scale.set(w, h, l);
   return mesh;
@@ -31,7 +34,7 @@ function tileTexture() {
   const scale = canvas.width / (EDGE + 22);
   const map = x => (x + 11) * scale;
   const rand = mulberry32(82);
-  ctx.fillStyle = '#58545b';
+  ctx.fillStyle = '#636776';
   ctx.fillRect(0, 0, 2048, 2048);
   for (let i = 0; i < 37000; i++) {
     ctx.fillStyle = rand() < .5 ? '#93849026' : '#2c263626';
@@ -39,7 +42,7 @@ function tileTexture() {
   }
   for (let row = 0; row < GRID - 1; row++) for (let col = 0; col < GRID - 1; col++) {
     const x = map(col * CELL + ROAD), z = map(row * CELL + ROAD), size = (CELL - ROAD * 2) * scale;
-    ctx.fillStyle = '#807176'; ctx.fillRect(x,z,size,size);
+    ctx.fillStyle = '#b7a59a'; ctx.fillRect(x,z,size,size);
     ctx.strokeStyle = '#bda6a0'; ctx.lineWidth = 2; ctx.strokeRect(x,z,size,size);
     ctx.strokeStyle = '#5d50532e';
     for (let i = 7; i < size; i += 15) {
@@ -68,35 +71,6 @@ function tileTexture() {
   return texture;
 }
 
-function facade(rand, base, cols) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 96; canvas.height = 180;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = base; ctx.fillRect(0, 0, 96, 180);
-  const trim='#fff1d2';
-  for(let y=9;y<139;y+=31){
-    for(let i=0;i<cols;i++){
-      const span=82/cols,x=7+i*span,w=span-5;
-      ctx.fillStyle=trim;ctx.beginPath();
-      ctx.roundRect(x,y,w,24,[w*.5,w*.5,2,2]);ctx.fill();
-      ctx.fillStyle=rand()<.25?'#ecc06f':'#466e87';ctx.beginPath();
-      ctx.roundRect(x+2,y+2,w-4,19,[(w-4)*.5,(w-4)*.5,1,1]);ctx.fill();
-      ctx.fillStyle='#cee6ee80';ctx.fillRect(x+4,y+11,w*.25,6);
-      ctx.fillStyle=trim;ctx.fillRect(x+w/2-.6,y+5,1.2,17);
-      ctx.fillRect(x-1,y+22,w+2,2);
-    }
-  }
-  ctx.fillStyle='#f4dba9';ctx.fillRect(0,142,96,38);
-  ctx.fillStyle='#284d62';
-  for(let i=0;i<3;i++){ctx.beginPath();ctx.roundRect(5+i*30,152,26,28,3);ctx.fill();}
-  ctx.fillStyle='#fff5d8';ctx.beginPath();ctx.roundRect(6,140,84,11,4);ctx.fill();
-  ctx.fillStyle='#573744';ctx.font='bold 8px sans-serif';ctx.textAlign='center';
-  ctx.fillText(['CAFÉ','BAKERY','FLOWERS','BOOKS','MARKET'][Math.floor(rand()*5)],48,148);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.MeshStandardMaterial({ map: texture, roughness: .93 });
-}
-
 function instances(scene, geometry, material, shapes) {
   if (!shapes.length) return;
   const group = new THREE.InstancedMesh(geometry, material, shapes.length);
@@ -110,7 +84,12 @@ function instances(scene, geometry, material, shapes) {
 function buildCity(scene) {
   const rand = mulberry32(61828);
   const colors = ['#d84956','#e6a739','#478daa','#a45a99','#71a77b','#e87949'];
-  const walls = colors.map((color, i) => facade(rand, color, i % 3 + 2));
+  const walls = colors.map(paint);
+  const frames = [], glazing = [], mullions = [], shopGlass = [], signs = colors.map(() => []);
+  const arches = new THREE.Shape();
+  arches.moveTo(-.5,-.5); arches.lineTo(.5,-.5); arches.lineTo(.5,.04);
+  arches.absarc(0,.04,.5,0,Math.PI,false); arches.lineTo(-.5,-.5);
+  const arch = new THREE.ExtrudeGeometry(arches,{depth:.15,bevelEnabled:true,bevelSize:.034,bevelThickness:.028,bevelSegments:2,steps:1,curveSegments:9});
   const lots = walls.map(() => []);
   const cap = [], trunks = [], trees = [], lamps = [], bulbs = [], awnings = [], buildings = [];
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(EDGE+22,EDGE+22), new THREE.MeshStandardMaterial({ map:tileTexture(), roughness: .88 }));
@@ -119,11 +98,32 @@ function buildCity(scene) {
   for (let row=0;row<GRID-1;row++) for (let col=0;col<GRID-1;col++) {
     const x = (col+.5)*CELL, z = (row+.5)*CELL;
     if (rand() > .13) {
-      const w = 10+rand()*2,d = 10+rand()*2,h = 4.5+rand()*3+Math.pow(rand(),3)*5;
-      lots[Math.floor(rand()*walls.length)].push([x,h/2,z,w,h,d]);
-      cap.push([x,h+.21,z,w+.25,.42,d+.25],[x+.9,h+.75,z-1.2,3.1,1.4,2.2]);
+      const w = 9+rand()*2.2,d = 9+rand()*2.2;
+      const floors = 2+Math.floor(rand()*3);
+      const h = 2.45 + floors*1.52;
+      const tone = Math.floor(rand()*walls.length);
+      lots[tone].push([x,h/2,z,w,h,d]);
+      cap.push([x,h+.18,z,w+.38,.34,d+.38],[x,h-.28,z,w+.19,.13,d+.19]);
       buildings.push(new THREE.Box3(new THREE.Vector3(x-w/2-.22,0,z-d/2-.22), new THREE.Vector3(x+w/2+.22,h+.45,z+d/2+.22)));
-      if (rand() < .53) awnings.push([x,2.3,z-d*.5-.5,w*.72,.21,1.7]);
+      for (let side=0;side<4;side++) {
+        const yaw=side*Math.PI/2, sin=Math.sin(yaw), cos=Math.cos(yaw);
+        const width=side%2?d:w, depth=side%2?w:d;
+        const place=(parts, along, y, outset, sx, sy, sz)=>parts.push([x+along*cos+(depth/2+outset)*sin,y,z-along*sin+(depth/2+outset)*cos,sx,sy,sz,yaw]);
+        for(let column=-1;column<=1;column++) {
+          const along=column*width*.265;
+          for(let level=0;level<floors;level++) {
+            const y=3.12+level*1.52;
+            place(frames,along,y,.01,1.12,1.24,1);
+            place(glazing,along,y,.17,.84,.96,.46);
+            place(mullions,along,y-.62,.14,1.18,.13,.33);
+            place(mullions,along,y-.07,.27,.055,.83,.052);
+          }
+          place(shopGlass,along,.93,.046,column===0?1.27:width*.22,1.56,.14);
+          place(mullions,along,.93,.14,.065,1.56,.05);
+        }
+        place(signs[(tone+side+2)%colors.length],0,2.1,.19,width*.8,.47,.23);
+        if ((row+col+side)%3===0) place(awnings,0,1.82,.33,width*.74,.2,.9);
+      }
     } else {
       cap.push([x,.22,z,8.2,.39,7.1]);
       trunks.push([x,1.1,z,.33,2.2,.33]); trees.push([x,2.9,z,2.1,1.9,2.1]);
@@ -133,7 +133,12 @@ function buildCity(scene) {
   }
   const rounded=new RoundedBoxGeometry(1,1,1,2,.055);
   lots.forEach((shapes,i)=>instances(scene,rounded,walls[i],shapes));
-  instances(scene,unit,paint(0x5f5057),cap);
+  instances(scene,rounded,paint(0xf1d3a9),cap);
+  instances(scene,arch,paint(0xffedcd),frames);
+  instances(scene,arch,pane,glazing);
+  instances(scene,rounded,paint(0xffead1),mullions);
+  instances(scene,rounded,pane,shopGlass);
+  signs.forEach((shapes,i)=>instances(scene,rounded,walls[i],shapes));
   instances(scene,unit,warm,trunks);
   instances(scene,new THREE.IcosahedronGeometry(1,1),paint(0x4f7163),trees);
   instances(scene,unit,steel,lamps);
@@ -147,14 +152,14 @@ function vehicle(i, hue) {
   const body = paint(carPaint[hue]);
   const van = i % 7 === 0;
   group.add(
-    box(body,0,.52,0,1.62,.61,3.45),
-    box(pane,0,1.02,van?-.1:-.22,1.39,van?.85:.63,van?2.6:1.62),
-    box(body,0,van?1.51:1.36,van?-.2:-.25,1.42,.16,van?2.47:1.46),
+    box(body,0,.52,0,1.62,.61,3.45,round),
+    box(pane,0,1.02,van?-.1:-.22,1.39,van?.85:.63,van?2.6:1.62,round),
+    box(body,0,van?1.51:1.36,van?-.2:-.25,1.42,.16,van?2.47:1.46,round),
     box(dark,0,.27,0,1.64,.28,3.4),
   );
   for (const x of [-.69,.69]) {
     group.add(box(headlamp,x,.58,1.737,.24,.21,.06),box(brake,x,.6,-1.737,.26,.20,.06));
-    for (const z of [-1.09,1.08]) group.add(box(dark,x*1.13,.29,z,.24,.56,.54));
+    for (const z of [-1.09,1.08]) group.add(box(dark,x*1.13,.29,z,.24,.56,.54,wheel));
   }
   return group;
 }
@@ -184,7 +189,7 @@ export function createCityView(canvas) {
   renderer.setPixelRatio(Math.min(1.65, window.devicePixelRatio));
   renderer.setClearColor(sceneColor);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.24;
+  renderer.toneMappingExposure = 1.18;
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(sceneColor,36,105);
   const camera = new THREE.PerspectiveCamera(47,1,.18,160);
@@ -198,8 +203,6 @@ export function createCityView(canvas) {
   const buildings = buildCity(scene);
   const signals = makeSignals(scene);
   const horse = buildHorse(mulberry32(774));
-  horse.group.add(box(warm,-.4,2.04,-.52,.2,.46,.51),box(warm,.4,2.04,-.52,.2,.46,.51),
-    box(paint(0xe0b477),0,2.32,-.75,.55,.45,.44),box(paint(0x8c5937),0,2.55,-.75,.09,.03,.44));
   scene.add(horse.group);
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(1.05,22),new THREE.MeshBasicMaterial({color:0x211e27,transparent:true,opacity:.36,depthWrite:false}));
   shadow.rotation.x=-Math.PI/2;shadow.scale.y=1.75;scene.add(shadow);
@@ -259,7 +262,7 @@ export function createCityView(canvas) {
       const velocity=Math.min(13,Math.hypot(state.x-lastX,state.z-lastZ)/Math.max(dt,.005));
       speed+=(velocity-speed)*(1-Math.exp(-8*dt));lastX=state.x;lastZ=state.z;
       stride+=dt*Math.min(1.7,speed*.19);
-      animateHorse(horse,stride,speed);
+      animateHorse(horse,stride,speed,elapsed);
       horse.group.rotation.z+=(-Math.max(-.18,Math.min(.18,angle*.32))*Math.min(1,speed/5)-horse.group.rotation.z)*(1-Math.exp(-11*dt));
       const position=horse.group.position;
       const landed=previousHeight>.08&&state.h<=.08;
@@ -302,7 +305,7 @@ export function createCityView(canvas) {
         bulb.color.set(lightOpen(row,col,axis,state.tick)?0x8ee5ae:0xf87b6b);
       }
       const portrait=canvas.clientWidth<620;
-      const rise=portrait?10.6:8.4, back=portrait?11.8:13.8;
+      const rise=portrait?8.2:5.7, back=portrait?10.7:12.5;
       const follow=1-Math.exp(-10*dt);
       if(!pinned||isNew){
         followOrigin.set(state.x,1.9,state.z);target.copy(followOrigin);
@@ -312,7 +315,7 @@ export function createCityView(canvas) {
       followOrigin.x+=(state.x-followOrigin.x)*follow;
       followOrigin.y+=(1.9+state.h*.55-followOrigin.y)*follow;
       followOrigin.z+=(state.z-followOrigin.z)*follow;
-      const sideways=preview?4.5:0;
+      const sideways=preview?4.8:2.4;
       let available=back;
       function clearDistance(offset){
         aim.set(sideways,rise,offset);
