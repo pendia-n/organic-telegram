@@ -82,9 +82,8 @@ export function buildHorse(rand) {
   return { group, body, legs, neck, head, rider, tail }
 }
 
-export function animateHorse(horse, t, speed, elapsed = t) {
+export function animateHorse(horse, phase, speed, elapsed = 0) {
   const strength = Math.min(1, speed / 6)
-  const phase = t * (5 + speed * 1.15)
   const offsets = [0, 0.82, 2.45, 3.18]
   horse.legs.forEach(({ hip, knee, rear }, i) => {
     const cycle = phase + offsets[i]

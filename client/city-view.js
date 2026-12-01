@@ -261,7 +261,7 @@ export function createCityView(canvas) {
       horse.group.rotation.y+=angle*(1-Math.exp(-13*dt));
       const velocity=Math.min(13,Math.hypot(state.x-lastX,state.z-lastZ)/Math.max(dt,.005));
       speed+=(velocity-speed)*(1-Math.exp(-8*dt));lastX=state.x;lastZ=state.z;
-      stride+=dt*Math.min(1.7,speed*.19);
+      stride=(stride+dt*speed*1.65)%(2*Math.PI);
       animateHorse(horse,stride,speed,elapsed);
       horse.group.rotation.z+=(-Math.max(-.18,Math.min(.18,angle*.32))*Math.min(1,speed/5)-horse.group.rotation.z)*(1-Math.exp(-11*dt));
       const position=horse.group.position;
