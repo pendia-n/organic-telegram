@@ -1,7 +1,5 @@
 import { begin,step,DT,EDGE,CELL,GRID,NORTH,SOUTH,WEST,EAST,GALLOP,JUMP } from '../game-public/ride-rules.js';
 import { createCityView } from './city-view.js';
-import { score } from './music.js';
-const music=score('ride');
 
 const root = document.querySelector('main');
 const canvas = document.querySelector('#city');
@@ -37,7 +35,6 @@ function steer(mask){
   document.querySelectorAll('[data-input]').forEach(button=>{if(Number(button.dataset.input)<16)button.setAttribute('aria-pressed', String(Number(button.dataset.input)===course));});
 }
 halt.addEventListener('click',()=>steer(0));
-document.querySelector('#music').addEventListener('click',event=>{label(event.currentTarget,music.toggle()?'Mute music':'Play music');});
 let confirmedCrashes=0, confirmedDeliveries=0, outage=false;
 
 async function request(path, body){
@@ -58,7 +55,6 @@ function logoStatus(message){status.textContent=message;}
 function beginPlay(next, isPaid){
   state=next;
   steer(0);
-  music.start();
   confirmedCrashes=next.crashes;
   confirmedDeliveries=next.deliveries;
   recentHit=0;recentDelivery=0;held.clear();
@@ -74,7 +70,7 @@ function beginPlay(next, isPaid){
 }
 function complete(){
   if(!active&&result.hidden===false)return;
-  active=false;held.clear();steer(0);music.pause();
+  active=false;held.clear();steer(0);
   endButton.hidden=true;
   result.hidden=false;
   label(document.querySelector('#result-title'),state.won?'Package delivered':server?.retired&&paid?'Run ended':'Time ran out');
@@ -83,7 +79,7 @@ function complete(){
   label(document.querySelector('#play-again'),paid?'Back to dispatch':'Ride again');
 }
 function returnToDispatch(){
-  active=false;state=preview;held.clear();steer(0);music.pause();result.hidden=true;endButton.hidden=true;
+  active=false;state=preview;held.clear();steer(0);result.hidden=true;endButton.hidden=true;
   root.dataset.playing='false';dialog.hidden=false;
   label(endless,!signed?'Sign in to ride endless':server?.state&&!server.state.done?'Resume endless run':'Ride endless · 10 tokens');
   document.querySelector('#single').focus({preventScroll:true});
