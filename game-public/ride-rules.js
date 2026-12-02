@@ -57,10 +57,16 @@ export function carPose(lane,car){
  return lane.axis==='x'?{x:p,z:fixed,heading:lane.direction*Math.PI/2}:{x:fixed,z:p,heading:lane.direction===1?0:Math.PI};
 }
 export function lightOpen(row,col,axis,tick){
- const phase=(tick*DT+row*2.31+col*1.79)%12;
+ const phase=((tick*DT+row*2.31+col*1.79)%12+12)%12;
  return axis==='x'?phase<5.25:phase>6&&phase<11.25;
 }
 function advanceTraffic(s){
+ const roads={x:new Map(),z:new Map()};
+ for(const lane of s.lanes){
+  const lanes=roads[lane.axis].get(lane.row)??[];
+  lanes.push(lane);
+  roads[lane.axis].set(lane.row,lanes);
+ }
  for(const lane of s.lanes){
   const limit=(lane.edge??legacyEdge)+20;
   const sorted=[...lane.cars].sort((a,b)=>a.d-b.d);
@@ -77,11 +83,28 @@ function advanceTraffic(s){
    const desired=Math.min(car.base,Math.max(0,(gap-carLength-1.1)*1.8),red?Math.max(0,(lightDistance-3.2)*2.4):40);
    car.speed+=clamp(desired-car.speed,-18*DT,5.5*DT);
   }
-  for(const car of lane.cars)car.d=wrap(car.d+car.speed*DT,limit);
+  for(const car of lane.cars){
+   const next=wrap(car.d+car.speed*DT,limit);
+   const pose=carPose(lane,car), proposed=carPose(lane,{d:next});
+   const along=lane.axis==='x'?'x':'z', across=along==='x'?'z':'x';
+   const crossRoad=Math.round(proposed[along]/CELL);
+   const crossingLanes=roads[across].get(crossRoad)??[];
+   const crossesCar=crossingLanes.some(other=>other.cars.some(vehicle=>{
+    const crossing=carPose(other,vehicle);
+    return Math.abs(crossing[across]-proposed[across])<2.8
+     && Math.abs(crossing[along]-proposed[along])<2.8
+     && Math.abs(crossing[along]-proposed[along])<Math.abs(crossing[along]-pose[along]);
+   }));
+   const approachesHorse=s.h<=.94&&Math.abs(proposed[across]-s[across])<1.4
+    && Math.abs(proposed[along]-s[along])<3
+    && Math.abs(proposed[along]-s[along])<Math.abs(pose[along]-s[along]);
+   if(crossesCar||approachesHorse)car.speed=0;
+   else car.d=next;
+  }
  }
 }
 function collision(s){
- if(s.h>.94||s.stun>0)return false;
+ if(s.h>.94)return false;
  return s.lanes.some(lane=>lane.cars.some(car=>{
   const pose=carPose(lane,car);
   const a=Math.abs(s.x-pose.x),b=Math.abs(s.z-pose.z);
@@ -113,19 +136,26 @@ export function step(s,input=0){
  if(s.h>0||s.vy>0){s.vy-=14.7*DT;s.h=Math.max(0,s.h+s.vy*DT);if(!s.h)s.vy=0;}
  const sprint=(input&GALLOP)&&s.stamina>0&&(ix||iz)&&s.stun===0;
  s.stamina=clamp(s.stamina+(sprint?-23:12)*DT,0,100);
- const speed=s.stun>0?1.3:sprint?12.6:7.0;
+ const speed=s.stun>0?4.8:sprint?12.6:7.0;
  const edge=edgeFor(s);
  const wantedX=s.x+ix/length*speed*DT,wantedZ=s.z+iz/length*speed*DT;
  const x=s.mode==='endless'?wantedX:clamp(wantedX,-1,edge+1),z=s.mode==='endless'?wantedZ:clamp(wantedZ,-1,edge+1);
  if(s.mode==='endless'&&(Math.abs(Math.floor(s.x/CELL)-(s.trafficX??0)-7)>5||Math.abs(Math.floor(s.z/CELL)-(s.trafficZ??0)-7)>5))s.lanes=traffic(s);
+ const previousX=s.x,previousZ=s.z;
+ const wasOverlapping=collision(s);
  if(isAccessible(x,z)){s.x=x;s.z=z;}
  else if(isAccessible(x,s.z))s.x=x;
  else if(isAccessible(s.x,z))s.z=z;
  if(ix||iz)s.heading=Math.atan2(ix,iz);
+ const hit=collision(s)&&!wasOverlapping;
+ if(hit){s.x=previousX;s.z=previousZ;}
  advanceTraffic(s);
- if(collision(s)){
+ const contact=hit||collision(s);
+ const newContact=contact&&!s.carContact;
+ s.carContact=contact;
+ if(newContact&&s.stun===0){
   s.crashes++;
-  s.stun=1.2;
+  s.stun=.38;
   s.time=Math.max(0,s.time-4);
   s.stamina=Math.max(0,s.stamina-14);
   if(s.time<=0){s.done=true;return;}
