@@ -85,7 +85,7 @@ function instances(scene, geometry, material, shapes) {
     nearby.forEach(([x,y,z,w,h,d,yaw=0],i)=>{
       mat.position.set(x,y,z);mat.scale.set(w,h,d);mat.rotation.set(0,yaw,0);mat.updateMatrix();group.setMatrixAt(i,mat.matrix);
     });
-    group.computeBoundingSphere();scene.add(group);
+    group.computeBoundingSphere();group.userData.staticShapes=nearby;group.userData.staticMatrices=group.instanceMatrix.array.slice();scene.add(group);
   }
 }
 
@@ -301,6 +301,8 @@ export function createCityView(canvas) {
   const marker = new THREE.Mesh(new THREE.OctahedronGeometry(.67),new THREE.MeshBasicMaterial({color:0xffd485}));
   compass.add(marker); scene.add(compass);
   const carPoseMatrix=new THREE.Object3D(),carTint=new THREE.Color();
+  const neighborhoodFrustum=new THREE.Frustum(),viewProjection=new THREE.Matrix4(),instanceBounds=new THREE.Sphere();
+  let culledX=Infinity,culledZ=Infinity,culledAspect=0;
   const carLocations=[];
   const trafficBatches=[1,0,3].map(kind=>{
     const template=vehicle(kind,0),parts=new Map();template.updateMatrixWorld(true);
@@ -340,7 +342,7 @@ export function createCityView(canvas) {
           for(const material of Array.isArray(object.material)?object.material:[object.material])if(![dark,warm,steel,pane,headlamp,brake,pulseMat].includes(material))materials.add(material);
         });
         geometries.forEach(geometry=>geometry.dispose());materials.forEach(material=>{material.map?.dispose();material.dispose();});
-        district=new THREE.Group();scene.add(district);buildings=buildCity(district,regionRow,regionCol);signals=makeSignals(district,regionRow,regionCol);
+        district=new THREE.Group();culledX=Infinity;scene.add(district);buildings=buildCity(district,regionRow,regionCol);signals=makeSignals(district,regionRow,regionCol);
       }
       pedestrians.forEach((walker,i)=>{
         const {person,legs}=walker;
@@ -465,6 +467,25 @@ export function createCityView(canvas) {
       target.copy(followOrigin);
       target.z-=Math.min(2.6,cameraDistance*.13);
       camera.lookAt(target);
+      if(Math.hypot(state.x-culledX,state.z-culledZ)>4||culledAspect!==camera.aspect){
+        culledX=state.x;culledZ=state.z;culledAspect=camera.aspect;
+        camera.updateMatrixWorld();viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);neighborhoodFrustum.setFromProjectionMatrix(viewProjection);
+        district.traverse(object=>{
+          const shapes=object.userData.staticShapes,matrices=object.userData.staticMatrices;
+          if(!shapes)return;
+          let visible=0;
+          shapes.forEach(([x,y,z,w,h,d],i)=>{
+            const distance=Math.hypot(x-state.x,z-state.z),radius=Math.hypot(w,h,d)/2;
+            const detail=object.geometry.type==='ExtrudeGeometry'||h<1.6;
+            if(distance>(detail?52:85)+radius)return;
+            instanceBounds.center.set(x,y,z);instanceBounds.radius=radius;
+            if(!neighborhoodFrustum.intersectsSphere(instanceBounds))return;
+            object.instanceMatrix.array.set(matrices.subarray(i*16,i*16+16),visible*16);visible++;
+          });
+          object.count=visible;object.instanceMatrix.needsUpdate=true;
+        });
+      }
+
       renderer.render(scene,camera);
     },
   };
