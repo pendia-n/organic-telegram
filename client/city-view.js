@@ -72,14 +72,20 @@ function tileTexture() {
 }
 
 function instances(scene, geometry, material, shapes) {
-  if (!shapes.length) return;
-  const group = new THREE.InstancedMesh(geometry, material, shapes.length);
-  shapes.forEach(([x, y, z, w, h, d, yaw = 0], i) => {
-    mat.position.set(x,y,z); mat.scale.set(w,h,d); mat.rotation.set(0,yaw,0); mat.updateMatrix();
-    group.setMatrixAt(i, mat.matrix);
-  });
-  group.computeBoundingSphere();
-  scene.add(group);
+  // Spatial batches let the renderer reject whole neighborhoods outside the view.
+  const sectors=new Map();
+  for(const shape of shapes){
+    const key=Math.floor(shape[0]/(CELL*5))+':'+Math.floor(shape[2]/(CELL*5));
+    if(!sectors.has(key))sectors.set(key,[]);
+    sectors.get(key).push(shape);
+  }
+  for(const nearby of sectors.values()){
+    const group=new THREE.InstancedMesh(geometry,material,nearby.length);
+    nearby.forEach(([x,y,z,w,h,d,yaw=0],i)=>{
+      mat.position.set(x,y,z);mat.scale.set(w,h,d);mat.rotation.set(0,yaw,0);mat.updateMatrix();group.setMatrixAt(i,mat.matrix);
+    });
+    group.computeBoundingSphere();scene.add(group);
+  }
 }
 
 function buildCity(scene, rowOffset=0, colOffset=0) {
@@ -90,7 +96,7 @@ function buildCity(scene, rowOffset=0, colOffset=0) {
   const arches = new THREE.Shape();
   arches.moveTo(-.5,-.5); arches.lineTo(.5,-.5); arches.lineTo(.5,.04);
   arches.absarc(0,.04,.5,0,Math.PI,false); arches.lineTo(-.5,-.5);
-  const arch = new THREE.ExtrudeGeometry(arches,{depth:.15,bevelEnabled:true,bevelSize:.034,bevelThickness:.028,bevelSegments:2,steps:1,curveSegments:9});
+  const arch = new THREE.ExtrudeGeometry(arches,{depth:.15,bevelEnabled:true,bevelSize:.034,bevelThickness:.028,bevelSegments:1,steps:1,curveSegments:6});
   const lots = walls.map(() => []);
   const cap = [], trunks = [], trees = [], lamps = [], bulbs = [], awnings = [], buildings = [];
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(EDGE+22,EDGE+22), new THREE.MeshStandardMaterial({ map:tileTexture(), roughness: .88 }));
@@ -152,7 +158,7 @@ function buildCity(scene, rowOffset=0, colOffset=0) {
     const lx=col*CELL+4.95, lz=row*CELL+4.95;
     lamps.push([lx,1.8,lz,.14,3.6,.14]); bulbs.push([lx,3.64,lz,.52,.27,.52]);
   }
-  const rounded=new RoundedBoxGeometry(1,1,1,2,.055);
+  const rounded=new RoundedBoxGeometry(1,1,1,1,.055);
   lots.forEach((shapes,i)=>instances(scene,rounded,walls[i],shapes));
   instances(scene,rounded,paint(0xf1d3a9),cap);
   instances(scene,arch,paint(0xffedcd),frames);
