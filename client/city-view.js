@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { buildHorse, animateHorse } from './horse.js';
 import { mulberry32 } from './rng.js';
@@ -8,7 +9,7 @@ const sceneColor = 0xc3d8dc;
 const carPaint = [0xd66a4b,0x7da6b0,0xbaac94,0x3b4b62,0xe7ac50,0x6b997f,0xe8ddd1,0x926b96];
 const unit = new THREE.BoxGeometry(1, 1, 1);
 const round = new RoundedBoxGeometry(1,1,1,3,.14);
-const wheel = new THREE.CylinderGeometry(.5,.5,1,14);
+const wheel = new THREE.CylinderGeometry(.5,.5,1,24);
 wheel.rotateZ(Math.PI/2);
 const paint = color => new THREE.MeshStandardMaterial({ color, roughness: .82 });
 const dark = paint(0x26242a);
@@ -176,7 +177,7 @@ function buildCity(scene, rowOffset=0, colOffset=0) {
 
 function vehicle(i, hue) {
   const group = new THREE.Group();
-  const body = paint(carPaint[hue]);
+  const body = new THREE.MeshPhysicalMaterial({color:carPaint[hue],roughness:.31,metalness:.16,clearcoat:.6});group.userData.body=body;
   const van = i % 7 === 0;
   if(i%11===3){
     const tyre=new THREE.TorusGeometry(.36,.055,7,24),tyreMat=paint(0x26373e);
@@ -195,6 +196,11 @@ function vehicle(i, hue) {
     box(body,0,van?1.51:1.36,van?-.2:-.25,1.42,.16,van?2.47:1.46,round),
     box(dark,0,.27,0,1.64,.28,3.4),
   );
+  group.add(box(steel,0,.36,1.75,1.40,.11,.08,round),box(dark,0,.55,1.76,.64,.18,.04,round),box(headlamp,0,.34,-1.76,.38,.16,.025,round));
+  for(const side of [-1,1]){
+    group.add(box(steel,side*.79,.94,.18,.08,.05,.22,round),box(body,side*.89,1.02,.52,.20,.13,.24,round));
+    group.add(box(steel,side*.815,.54,0,.025,.045,2.4,round));
+  }
   for (const x of [-.69,.69]) {
     group.add(box(headlamp,x,.58,1.737,.24,.21,.06),box(brake,x,.6,-1.737,.26,.20,.06));
     for (const z of [-1.09,1.08]) group.add(box(dark,x*1.13,.29,z,.24,.56,.54,wheel));
@@ -294,7 +300,25 @@ export function createCityView(canvas) {
   compass.add(rings);
   const marker = new THREE.Mesh(new THREE.OctahedronGeometry(.67),new THREE.MeshBasicMaterial({color:0xffd485}));
   compass.add(marker); scene.add(compass);
-  const cars = [];
+  const carPoseMatrix=new THREE.Object3D(),carTint=new THREE.Color();
+  const carLocations=[];
+  const trafficBatches=[1,0,3].map(kind=>{
+    const template=vehicle(kind,0),parts=new Map();template.updateMatrixWorld(true);
+    template.traverse(object=>{
+      if(!object.isMesh)return;
+      if(!parts.has(object.material))parts.set(object.material,[]);
+      const geometry=object.geometry.index?object.geometry.toNonIndexed():object.geometry.clone();
+      parts.get(object.material).push(geometry.applyMatrix4(object.matrixWorld));
+    });
+    const meshes=[];
+    for(const [material,geometries] of parts){
+      const geometry=mergeGeometries(geometries);geometries.forEach(item=>item.dispose());
+      const tinted=material===template.userData.body,finish=tinted?material.clone():material;
+      if(tinted)finish.color.setHex(0xffffff);
+      const mesh=new THREE.InstancedMesh(geometry,finish,512);mesh.count=0;mesh.frustumCulled=false;scene.add(mesh);meshes.push({mesh,tinted});
+    }
+    return {meshes,count:0};
+  });
   let pinned=false, lastState, elapsed=0, lastX=0,lastZ=0,speed=0, cameraDistance=0, cameraBack=0;
   let smoothFrame=1/60,qualityElapsed=0;
   const resize = new ResizeObserver(()=>{
@@ -390,20 +414,21 @@ export function createCityView(canvas) {
       marker.rotation.y=elapsed*.9;
 
       let i=0;
+      trafficBatches.forEach(batch=>batch.count=0);
       for(const lane of state.lanes)for(const car of lane.cars){
-        const pose=carPose(lane,car);
-        const index=i++;
-        const close=Math.abs(pose.x-state.x)<59&&Math.abs(pose.z-state.z)<59;
-        if(!close){if(cars[index])cars[index].visible=false;continue;}
-        if(!cars[index]){cars[index]=vehicle(index,car.hue);scene.add(cars[index]);}
-        const model=cars[index], jump=!model.visible||Math.hypot(model.position.x-pose.x,model.position.z-pose.z)>4;
-        model.visible=true;
-        const move=jump||isNew?1:1-Math.exp(-24*dt);
-        model.position.x+=(pose.x-model.position.x)*move;
-        model.position.z+=(pose.z-model.position.z)*move;
-        model.rotation.y=pose.heading;
+        const pose=carPose(lane,car),index=i++;
+        if(Math.abs(pose.x-state.x)>=59||Math.abs(pose.z-state.z)>=59)continue;
+        const previous=carLocations[index]??{x:pose.x,z:pose.z};
+        const ease=isNew||Math.hypot(previous.x-pose.x,previous.z-pose.z)>4?1:1-Math.exp(-24*dt);
+        previous.x+=(pose.x-previous.x)*ease;previous.z+=(pose.z-previous.z)*ease;carLocations[index]=previous;
+        carPoseMatrix.position.set(previous.x,0,previous.z);carPoseMatrix.rotation.set(0,pose.heading,0);carPoseMatrix.updateMatrix();
+        const batch=trafficBatches[index%11===3?2:index%7===0?1:0];
+        if(batch.count>=512)continue;
+        carTint.setHex(carPaint[car.hue]);
+        for(const {mesh,tinted} of batch.meshes){mesh.setMatrixAt(batch.count,carPoseMatrix.matrix);if(tinted)mesh.setColorAt(batch.count,carTint);}
+        batch.count++;
       }
-      for(const model of cars.slice(i))if(model)model.visible=false;
+      for(const batch of trafficBatches)for(const {mesh} of batch.meshes){mesh.count=batch.count;mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;}
       for(const {row,col,lights} of signals) if(Math.abs(row*CELL-state.z)<64&&Math.abs(col*CELL-state.x)<64) for(const {axis,bulb} of lights){
         bulb.color.set(lightOpen(row,col,axis,state.tick)?0x8ee5ae:0xf87b6b);
       }
