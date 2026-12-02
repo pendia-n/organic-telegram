@@ -93,6 +93,19 @@ function buildCity(scene, rowOffset=0, colOffset=0) {
   const rand = mulberry32(61828 ^ Math.imul(rowOffset,71) ^ Math.imul(colOffset,137));
   const colors = ['#ba725c','#d7b175','#7aabb1','#a7899c','#89a58c','#df9d78'];
   const walls = colors.map(paint);
+  for(const wall of walls)wall.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec3 vFacade;varying float vVertical;\n'+shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vec4 facade=vec4(transformed,1.);
+      #ifdef USE_INSTANCING
+        facade=instanceMatrix*facade;
+      #endif
+      vFacade=(modelMatrix*facade).xyz;vVertical=1.-abs(objectNormal.y);`);
+    shader.fragmentShader='varying vec3 vFacade;varying float vVertical;\n'+shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      vec2 cell=fract(vec2(vFacade.x+vFacade.z,vFacade.y)/vec2(3.1,1.52));
+      float pane=step(.23,cell.x)*step(cell.x,.65)*step(.22,cell.y)*step(cell.y,.82);
+      float distant=smoothstep(40.,52.,distance(cameraPosition,vFacade))*step(.6,vVertical);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.055,.105,.115),pane*distant*.88);`);
+  };
   const frames = [], glazing = [], mullions = [], shopGlass = [], signs = colors.map(() => []);
   const arches = new THREE.Shape();
   arches.moveTo(-.5,-.5); arches.lineTo(.5,-.5); arches.lineTo(.5,.04);
