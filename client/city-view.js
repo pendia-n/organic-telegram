@@ -4,7 +4,7 @@ import { buildHorse, animateHorse } from './horse.js';
 import { mulberry32 } from './rng.js';
 import { CELL, EDGE, ROAD, GRID, CAR_ROWS, CAR_COLUMNS, carPose, lightOpen } from '../game-public/ride-rules.js';
 
-const sceneColor = 0xa8cddd;
+const sceneColor = 0xc3d8dc;
 const carPaint = [0xd66a4b,0x7da6b0,0xbaac94,0x3b4b62,0xe7ac50,0x6b997f,0xe8ddd1,0x926b96];
 const unit = new THREE.BoxGeometry(1, 1, 1);
 const round = new RoundedBoxGeometry(1,1,1,3,.14);
@@ -82,9 +82,9 @@ function instances(scene, geometry, material, shapes) {
   scene.add(group);
 }
 
-function buildCity(scene) {
-  const rand = mulberry32(61828);
-  const colors = ['#d84956','#e6a739','#478daa','#a45a99','#71a77b','#e87949'];
+function buildCity(scene, rowOffset=0, colOffset=0) {
+  const rand = mulberry32(61828 ^ Math.imul(rowOffset,71) ^ Math.imul(colOffset,137));
+  const colors = ['#ba725c','#d7b175','#7aabb1','#a7899c','#89a58c','#df9d78'];
   const walls = colors.map(paint);
   const frames = [], glazing = [], mullions = [], shopGlass = [], signs = colors.map(() => []);
   const arches = new THREE.Shape();
@@ -94,9 +94,9 @@ function buildCity(scene) {
   const lots = walls.map(() => []);
   const cap = [], trunks = [], trees = [], lamps = [], bulbs = [], awnings = [], buildings = [];
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(EDGE+22,EDGE+22), new THREE.MeshStandardMaterial({ map:tileTexture(), roughness: .88 }));
-  floor.position.set(EDGE/2,0,EDGE/2); floor.rotation.x = -Math.PI/2;
+  floor.position.set(EDGE/2+colOffset*CELL,0,EDGE/2+rowOffset*CELL); floor.rotation.x = -Math.PI/2;
   scene.add(floor);
-  for (let row=0;row<GRID-1;row++) for (let col=0;col<GRID-1;col++) {
+  for (let row=rowOffset;row<rowOffset+GRID-1;row++) for (let col=colOffset;col<colOffset+GRID-1;col++) {
     const x = (col+.5)*CELL, z = (row+.5)*CELL;
     if (rand() > .13) {
       const w = 9+rand()*2.2,d = 9+rand()*2.2;
@@ -129,8 +129,25 @@ function buildCity(scene) {
         if ((row+col+side)%3===0) place(awnings,0,1.82,.33,width*.74,.2,.9);
       }
     } else {
-      cap.push([x,.22,z,8.2,.39,7.1]);
-      trunks.push([x,1.1,z,.33,2.2,.33]); trees.push([x,2.9,z,2.1,1.9,2.1]);
+      const pool=(row+col)%3===0;
+      if(pool){
+        cap.push([x,.12,z,9.5,.20,7.3]);
+        const water=new THREE.Mesh(new RoundedBoxGeometry(8.7,.12,6.5,3,.18),new THREE.MeshPhysicalMaterial({color:0x5ca7b1,roughness:.22,metalness:.1,clearcoat:1}));water.position.set(x,.26,z);scene.add(water);
+        for(let lane=0;lane<4;lane++){
+          const stripe=box(paint(0xd6e9df),x-3+lane*2,.329,z,.06,.008,5.6);scene.add(stripe);
+        }
+      }else{
+        const lawn=box(paint(0x7d9c79),x,.10,z,10.6,.15,10.6,round);scene.add(lawn);
+        for(let tree=0;tree<6;tree++){
+          const tx=x+Math.cos(tree*2.4)*3.2,tz=z+Math.sin(tree*2.4)*3.2;
+          trunks.push([tx,1.1,tz,.28,2.2,.28]);
+          for(let lobe=0;lobe<4;lobe++)trees.push([tx+Math.sin(lobe*2.4)*.7,2.4+lobe*.26,tz+Math.cos(lobe*2.4)*.7,1.15,1.10,1.15]);
+        }
+        for(const dx of [-3,3]){
+          scene.add(box(warm,x+dx,.65,z,2,.12,.65,round));
+          scene.add(box(warm,x+dx,.92,z-.28,2,.50,.10,round));
+        }
+      }
     }
     const lx=col*CELL+4.95, lz=row*CELL+4.95;
     lamps.push([lx,1.8,lz,.14,3.6,.14]); bulbs.push([lx,3.64,lz,.52,.27,.52]);
@@ -144,7 +161,7 @@ function buildCity(scene) {
   instances(scene,rounded,pane,shopGlass);
   signs.forEach((shapes,i)=>instances(scene,rounded,walls[i],shapes));
   instances(scene,unit,warm,trunks);
-  instances(scene,new THREE.IcosahedronGeometry(1,1),paint(0x4f7163),trees);
+  instances(scene,new THREE.SphereGeometry(1,12,8),paint(0x4f7163),trees);
   instances(scene,unit,steel,lamps);
   instances(scene,unit,headlamp,bulbs);
   instances(scene,rounded,paint(0xf0b346),awnings);
@@ -155,6 +172,17 @@ function vehicle(i, hue) {
   const group = new THREE.Group();
   const body = paint(carPaint[hue]);
   const van = i % 7 === 0;
+  if(i%11===3){
+    const tyre=new THREE.TorusGeometry(.36,.055,7,24),tyreMat=paint(0x26373e);
+    for(const z of [-.65,.65]){const wheel=new THREE.Mesh(tyre,tyreMat);wheel.rotation.y=Math.PI/2;wheel.position.set(0,.37,z);group.add(wheel);}
+    for(const [a,b] of [[[0,.37,-.65],[0,.85,0]],[[0,.85,0],[0,.37,.65]],[[0,.37,-.65],[0,.37,.65]]]){
+      const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),delta=end.clone().sub(start);
+      const strut=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,delta.length(),8),body);strut.position.copy(start.add(end).multiplyScalar(.5));strut.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());group.add(strut);
+    }
+    const rider=box(body,0,1.08,-.08,.32,.48,.30,round);group.add(rider);
+    const head=new THREE.Mesh(new THREE.SphereGeometry(.15,16,12),warm);head.position.set(0,1.52,-.08);group.add(head);
+    return group;
+  }
   group.add(
     box(body,0,.52,0,1.62,.61,3.45,round),
     box(pane,0,1.02,van?-.1:-.22,1.39,van?.85:.63,van?2.6:1.62,round),
@@ -189,7 +217,7 @@ function makeSignals(scene) {
 }
 
 export function createCityView(canvas) {
-  const renderer = new THREE.WebGLRenderer({canvas, antialias: false, powerPreference: 'high-performance'});
+  const renderer = new THREE.WebGLRenderer({canvas, antialias: true, powerPreference: 'high-performance'});
   const displayRatio=Math.min(1.65,window.devicePixelRatio||1);
   let pixelRatio=displayRatio;
   renderer.setPixelRatio(pixelRatio);
@@ -202,11 +230,21 @@ export function createCityView(canvas) {
   const target = new THREE.Vector3(), followOrigin = new THREE.Vector3();
   const aim = new THREE.Vector3(), hit = new THREE.Vector3();
   const viewRay = new THREE.Ray();
-  scene.add(new THREE.HemisphereLight(0xffeddb,0x91a7bc,2.35));
-  const sun = new THREE.DirectionalLight(0xffdfaf,2.7);
+  scene.add(new THREE.HemisphereLight(0xffeddb,0x91a7bc,1.55));
+  const sun = new THREE.DirectionalLight(0xffdfaf,2.25);
   sun.position.set(-20,28,-24);
   scene.add(sun);
-  const buildings = buildCity(scene);
+  let regionRow=0,regionCol=0;
+  let district=new THREE.Group();scene.add(district);
+  let buildings = buildCity(district);
+  const pedestrians=[];
+  for(let i=0;i<32;i++){
+    const person=new THREE.Group();
+    person.add(box(paint(carPaint[i%carPaint.length]),0,.76,0,.32,.48,.24,round));
+    const head=new THREE.Mesh(new THREE.SphereGeometry(.15,16,10),paint(0xd9b08a));head.position.y=1.16;person.add(head);
+    const legs=[];for(const side of [-1,1]){const leg=box(dark,side*.09,.36,0,.10,.46,.12,round);person.add(leg);legs.push(leg);}
+    scene.add(person);pedestrians.push({person,legs});
+  }
   const signals = makeSignals(scene);
   const horse = buildHorse(mulberry32(774));
   scene.add(horse.group);
@@ -262,6 +300,24 @@ export function createCityView(canvas) {
   return {
     draw(state,dt,preview=false){
       elapsed+=dt;
+      if(state.mode==='endless'&&(Math.abs(state.x-(regionCol+7)*CELL)>5*CELL||Math.abs(state.z-(regionRow+7)*CELL)>5*CELL)){
+        regionCol=Math.floor(state.x/CELL)-7;regionRow=Math.floor(state.z/CELL)-7;
+        scene.remove(district);
+        const geometries=new Set(),materials=new Set();
+        district.traverse(object=>{
+          if(!object.isMesh)return;
+          if(![unit,round,wheel].includes(object.geometry))geometries.add(object.geometry);
+          for(const material of Array.isArray(object.material)?object.material:[object.material])if(![dark,warm,steel,pane,headlamp,brake,pulseMat].includes(material))materials.add(material);
+        });
+        geometries.forEach(geometry=>geometry.dispose());materials.forEach(material=>{material.map?.dispose();material.dispose();});
+        district=new THREE.Group();scene.add(district);buildings=buildCity(district,regionRow,regionCol);
+      }
+      pedestrians.forEach(({person,legs},i)=>{
+        const blockX=Math.floor(state.x/CELL)+(i%8)-4,blockZ=Math.floor(state.z/CELL)+Math.floor(i/8)-2;
+        person.position.set(blockX*CELL+6.1,0,blockZ*CELL+6.8+Math.sin(elapsed*.24+i)*3.8);
+        person.rotation.y=Math.cos(elapsed*.24+i)>0?0:Math.PI;
+        legs.forEach((leg,j)=>leg.rotation.x=Math.sin(elapsed*5+i+j*Math.PI)*.34);
+      });
       if(!preview&&dt>0&&dt<.09){
         smoothFrame+=(dt-smoothFrame)*(1-Math.exp(-1.6*dt));
         qualityElapsed+=dt;
