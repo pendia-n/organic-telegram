@@ -90,7 +90,6 @@ function instances(scene, geometry, material, shapes) {
 }
 
 function buildCity(scene, rowOffset=0, colOffset=0) {
-  const rand = mulberry32(61828 ^ Math.imul(rowOffset,71) ^ Math.imul(colOffset,137));
   const colors = ['#ba725c','#d7b175','#7aabb1','#a7899c','#89a58c','#df9d78'];
   const walls = colors.map(paint);
   for(const wall of walls)wall.onBeforeCompile=shader=>{
@@ -112,13 +111,33 @@ function buildCity(scene, rowOffset=0, colOffset=0) {
   arches.absarc(0,.04,.5,0,Math.PI,false); arches.lineTo(-.5,-.5);
   const arch = new THREE.ExtrudeGeometry(arches,{depth:.15,bevelEnabled:true,bevelSize:.034,bevelThickness:.028,bevelSegments:1,steps:1,curveSegments:6});
   const lots = walls.map(() => []);
+  const roofs = [], yards = [], paths = [], hedges = [];
   const cap = [], trunks = [], trees = [], lamps = [], bulbs = [], awnings = [], buildings = [];
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(EDGE+22,EDGE+22), new THREE.MeshStandardMaterial({ map:tileTexture(), roughness: .88 }));
   floor.position.set(EDGE/2+colOffset*CELL,0,EDGE/2+rowOffset*CELL); floor.rotation.x = -Math.PI/2;
   scene.add(floor);
   for (let row=rowOffset;row<rowOffset+GRID-1;row++) for (let col=colOffset;col<colOffset+GRID-1;col++) {
+    const rand = mulberry32(61828 ^ Math.imul(row,73856093) ^ Math.imul(col,19349663));
     const x = (col+.5)*CELL, z = (row+.5)*CELL;
-    if (rand() > .13) {
+    const suburb=Math.max(Math.abs(row-4),Math.abs(col-4))>=8;
+    const amenity=rand();
+    if(suburb&&amenity>.27){
+      const offset=(rand()-.5)*1.5;
+      const houseX=x+offset, houseZ=z-1.6;
+      const w=6.3+rand()*2.2,d=6.7+rand()*1.7,h=2.9+rand()*.65;
+      const color=Math.floor(rand()*walls.length);
+      yards.push([x,.07,z,12,.12,12]);
+      paths.push([houseX,.15,z+3.75,1.22,.04,4.12]);
+      hedges.push([x-5.22,.65,z,1.07,1.13,10], [x+5.22,.65,z,1.07,1.13,10]);
+      lots[color].push([houseX,h/2,houseZ,w,h,d]);
+      roofs.push([houseX,h+.65,houseZ,w*.74,1.38,d+.65]);
+      shopGlass.push([houseX,.95,houseZ+d/2+.11,.93,1.83,.18]);
+      for(const wx of [-1.76,1.76]){
+        frames.push([houseX+wx,1.68,houseZ+d/2+.04,.96,1.04,.58]);
+        glazing.push([houseX+wx,1.71,houseZ+d/2+.2,.72,.81,.38]);
+      }
+      buildings.push(new THREE.Box3(new THREE.Vector3(houseX-w/2,0,houseZ-d/2),new THREE.Vector3(houseX+w/2,h+1.35,houseZ+d/2)));
+    }else if(!suburb&&amenity>.13){
       const w = 9+rand()*2.2,d = 9+rand()*2.2;
       const district=((Math.floor(row/4)+Math.floor(col/4)*2)%4+4)%4;
       const floors=1+Math.floor(rand()*3)+(district===2?2:0);
@@ -149,7 +168,7 @@ function buildCity(scene, rowOffset=0, colOffset=0) {
         if ((row+col+side)%3===0) place(awnings,0,1.82,.33,width*.74,.2,.9);
       }
     } else {
-      const pool=(row+col)%3===0;
+      const pool=((row+col)%3+3)%3===0;
       if(pool){
         cap.push([x,.12,z,9.5,.20,7.3]);
         const water=new THREE.Mesh(new RoundedBoxGeometry(8.7,.12,6.5,3,.18),new THREE.MeshPhysicalMaterial({color:0x5ca7b1,roughness:.22,metalness:.1,clearcoat:1}));water.position.set(x,.26,z);scene.add(water);
@@ -174,6 +193,12 @@ function buildCity(scene, rowOffset=0, colOffset=0) {
   }
   const rounded=new RoundedBoxGeometry(1,1,1,1,.055);
   lots.forEach((shapes,i)=>instances(scene,rounded,walls[i],shapes));
+  instances(scene,rounded,paint(0x88996a),yards);
+  instances(scene,rounded,paint(0xcbbca3),paths);
+  instances(scene,rounded,paint(0x4c7151),hedges);
+  const roof=new THREE.CylinderGeometry(1,1,1,3);
+  roof.rotateX(Math.PI/2);roof.rotateZ(Math.PI/6);
+  instances(scene,roof,paint(0x75483c),roofs);
   instances(scene,rounded,paint(0xf1d3a9),cap);
   instances(scene,arch,paint(0xffedcd),frames);
   instances(scene,arch,pane,glazing);
