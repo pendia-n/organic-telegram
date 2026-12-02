@@ -100,7 +100,7 @@ function buildCity(scene, rowOffset=0, colOffset=0) {
     const x = (col+.5)*CELL, z = (row+.5)*CELL;
     if (rand() > .13) {
       const w = 9+rand()*2.2,d = 9+rand()*2.2;
-      const district=(Math.floor(row/4)+Math.floor(col/4)*2)%4;
+      const district=((Math.floor(row/4)+Math.floor(col/4)*2)%4+4)%4;
       const floors=1+Math.floor(rand()*3)+(district===2?2:0);
       const h = 2.45 + floors*1.52;
       const tone=(district+Math.floor(rand()*3))%walls.length;
@@ -196,9 +196,9 @@ function vehicle(i, hue) {
   return group;
 }
 
-function makeSignals(scene) {
+function makeSignals(scene,rowOffset=0,colOffset=0) {
   const signals = [];
-  for (const row of CAR_ROWS) for (const col of CAR_COLUMNS) {
+  for (const row of CAR_ROWS.map(row=>row+rowOffset)) for (const col of CAR_COLUMNS.map(col=>col+colOffset)) {
     const x = col*CELL,z=row*CELL;
     const lights = [];
     for (const [axis,px,pz] of [['x',x+3.95,z-3.95],['z',x-3.95,z+3.95]]) {
@@ -245,7 +245,7 @@ export function createCityView(canvas) {
     const legs=[];for(const side of [-1,1]){const leg=box(dark,side*.09,.36,0,.10,.46,.12,round);person.add(leg);legs.push(leg);}
     scene.add(person);pedestrians.push({person,legs,homeX:NaN,homeZ:NaN});
   }
-  const signals = makeSignals(scene);
+  let signals = makeSignals(district);
   const horse = buildHorse(mulberry32(774));
   scene.add(horse.group);
   const passenger=new THREE.Group(), coat=paint(0xdb7051), hat=paint(0x714648);
@@ -310,7 +310,7 @@ export function createCityView(canvas) {
           for(const material of Array.isArray(object.material)?object.material:[object.material])if(![dark,warm,steel,pane,headlamp,brake,pulseMat].includes(material))materials.add(material);
         });
         geometries.forEach(geometry=>geometry.dispose());materials.forEach(material=>{material.map?.dispose();material.dispose();});
-        district=new THREE.Group();scene.add(district);buildings=buildCity(district,regionRow,regionCol);
+        district=new THREE.Group();scene.add(district);buildings=buildCity(district,regionRow,regionCol);signals=makeSignals(district,regionRow,regionCol);
       }
       pedestrians.forEach((walker,i)=>{
         const {person,legs}=walker;
