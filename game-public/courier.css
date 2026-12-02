@@ -71,3 +71,5 @@ kbd{font-family:inherit;padding:.13rem .28rem;background:#483a46;border:1px soli
 #halt{position:absolute;bottom:1rem;right:7.15rem}
 button[aria-pressed=true]{background:#edb96c;color:#29222d}
 @media(max-width:680px),(pointer:coarse){#halt{bottom:7.8rem;right:6.9rem}}
+
+#camera-mode{display:block;width:100%;margin:.3rem 0;padding:.3rem .4rem;font-size:.75rem}

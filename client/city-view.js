@@ -315,7 +315,7 @@ export function createCityView(canvas) {
   compass.add(marker); scene.add(compass);
   const carPoseMatrix=new THREE.Object3D(),carTint=new THREE.Color();
   const neighborhoodFrustum=new THREE.Frustum(),viewProjection=new THREE.Matrix4(),instanceBounds=new THREE.Sphere();
-  let culledX=Infinity,culledZ=Infinity,culledAspect=0;
+  let culledX=Infinity,culledZ=Infinity,culledAspect=0, culledHeading=0, culledFirstPerson=false;
   const carLocations=[];
   const trafficBatches=[1,0,3].map(kind=>{
     const template=vehicle(kind,0),parts=new Map();template.updateMatrixWorld(true);
@@ -343,7 +343,7 @@ export function createCityView(canvas) {
   resize.observe(canvas);
 
   return {
-    draw(state,dt,preview=false){
+    draw(state,dt,preview=false,firstPerson=false){
       elapsed+=dt;
       if(state.mode==='endless'&&(Math.abs(state.x-(regionCol+7)*CELL)>5*CELL||Math.abs(state.z-(regionRow+7)*CELL)>5*CELL)){
         regionCol=Math.floor(state.x/CELL)-7;regionRow=Math.floor(state.z/CELL)-7;
@@ -479,8 +479,17 @@ export function createCityView(canvas) {
       camera.position.copy(followOrigin).addScaledVector(aim,cameraDistance);
       target.copy(followOrigin);
       target.z-=Math.min(2.6,cameraDistance*.13);
+      horse.rider.visible=!firstPerson;
+      if(firstPerson){
+        const heading=horse.group.rotation.y;
+        const forwardX=Math.sin(heading),forwardZ=Math.cos(heading);
+        camera.position.set(position.x+forwardX*.38,3.05+position.y*.75,position.z+forwardZ*.38);
+        target.set(camera.position.x+forwardX*20,camera.position.y-1.6,camera.position.z+forwardZ*20);
+      }
       camera.lookAt(target);
-      if(Math.hypot(state.x-culledX,state.z-culledZ)>4||culledAspect!==camera.aspect){
+      if(Math.hypot(state.x-culledX,state.z-culledZ)>4||culledAspect!==camera.aspect
+        ||culledFirstPerson!==firstPerson||firstPerson&&Math.abs(horse.group.rotation.y-culledHeading)>.13){
+        culledFirstPerson=firstPerson;culledHeading=horse.group.rotation.y;
         culledX=state.x;culledZ=state.z;culledAspect=camera.aspect;
         camera.updateMatrixWorld();viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);neighborhoodFrustum.setFromProjectionMatrix(viewProjection);
         district.traverse(object=>{

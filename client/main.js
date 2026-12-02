@@ -27,9 +27,15 @@ catch { status.textContent='This browser could not start 3D. Try a browser with 
 
 let preview=begin(58426), state=preview, signed=false, active=false, paid=false;
 let server=null, pending=[], sending=false, held=new Map(), last=performance.now(), elapsed=0, lastFlush=0, lastRender=0, recentHit=0, recentDelivery=0;
-let course=0;
+let course=0, firstPerson=false;
 const label=(element,key)=>{element.dataset.l10n=key;element.textContent=window.balaganText?.(key)??key;};
 const halt=document.querySelector('#halt');
+const cameraMode=document.querySelector('#camera-mode');
+cameraMode.addEventListener('click',()=>{
+  firstPerson=!firstPerson;
+  cameraMode.setAttribute('aria-pressed',String(firstPerson));
+  label(cameraMode,firstPerson?'Chase view':'First person');
+});
 function steer(mask){
   course=mask;
   document.querySelectorAll('[data-input]').forEach(button=>{if(Number(button.dataset.input)<16)button.setAttribute('aria-pressed', String(Number(button.dataset.input)===course));});
@@ -172,7 +178,11 @@ async function flush(now){
 
 function drawMap(){
   const size=map.width, grid=state.expanded?GRID:9, edge=state.expanded?EDGE:CELL*8, zoom=(size-16)/edge;
+  const endlessMap=state.mode==='endless';
+  const originX=endlessMap?Math.round(state.x/CELL)*CELL-edge/2:0;
+  const originZ=endlessMap?Math.round(state.z/CELL)*CELL-edge/2:0;
   const x=value=>8+value*zoom;
+  const marker=(value,origin)=>Math.max(8,Math.min(size-8,x(value-origin)));
   mapCtx.clearRect(0,0,size,size);
   mapCtx.strokeStyle='#746661';mapCtx.lineWidth=1;
   mapCtx.beginPath();
@@ -182,9 +192,9 @@ function drawMap(){
   }
   mapCtx.stroke();
   mapCtx.fillStyle='#ffc761';
-  mapCtx.beginPath();mapCtx.arc(x(state.dx),x(state.dz),3.8,0,Math.PI*2);mapCtx.fill();
+  mapCtx.beginPath();mapCtx.arc(marker(state.dx,originX),marker(state.dz,originZ),3.8,0,Math.PI*2);mapCtx.fill();
   mapCtx.fillStyle='#f1f6fa';
-  mapCtx.beginPath();mapCtx.arc(x(state.x),x(state.z),2.8,0,Math.PI*2);mapCtx.fill();
+  mapCtx.beginPath();mapCtx.arc(marker(state.x,originX),marker(state.z,originZ),2.8,0,Math.PI*2);mapCtx.fill();
 }
 function hud(now){
   const seconds = Math.max(0,Math.ceil(state.time));
@@ -193,7 +203,7 @@ function hud(now){
   delivery.textContent=state.mode==='single'?state.deliveries+'/1':state.deliveries+' · next '+(Math.floor(state.deliveries/30)+1)*30;
   distance.textContent=Math.ceil(Math.hypot(state.x-state.dx,state.z-state.dz))+' m';
   stamina.value=state.stamina;
-  let angle=Math.atan2(state.dx-state.x,-(state.dz-state.z));
+  const angle=Math.atan2(state.dx-state.x,-(state.dz-state.z))+(firstPerson&&active?state.heading-Math.PI:0);
   direction.style.transform='rotate('+angle+'rad)';
   if(state.crashes>confirmedCrashes){confirmedCrashes=state.crashes;recentHit=now;}
   if(state.deliveries>confirmedDeliveries){confirmedDeliveries=state.deliveries;recentDelivery=now;}
@@ -219,7 +229,7 @@ function render(now){
     state=preview;
   }
 
-  if(city&&!document.hidden)city.draw(state,dt,!active&&dialog.hidden===false);
+  if(city&&!document.hidden)city.draw(state,dt,!active&&dialog.hidden===false,active&&firstPerson);
   if(now-lastRender>100){lastRender=now;hud(now);}
   requestAnimationFrame(render);
 }
