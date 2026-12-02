@@ -243,7 +243,7 @@ export function createCityView(canvas) {
     person.add(box(paint(carPaint[i%carPaint.length]),0,.76,0,.32,.48,.24,round));
     const head=new THREE.Mesh(new THREE.SphereGeometry(.15,16,10),paint(0xd9b08a));head.position.y=1.16;person.add(head);
     const legs=[];for(const side of [-1,1]){const leg=box(dark,side*.09,.36,0,.10,.46,.12,round);person.add(leg);legs.push(leg);}
-    scene.add(person);pedestrians.push({person,legs});
+    scene.add(person);pedestrians.push({person,legs,homeX:NaN,homeZ:NaN});
   }
   const signals = makeSignals(scene);
   const horse = buildHorse(mulberry32(774));
@@ -312,9 +312,13 @@ export function createCityView(canvas) {
         geometries.forEach(geometry=>geometry.dispose());materials.forEach(material=>{material.map?.dispose();material.dispose();});
         district=new THREE.Group();scene.add(district);buildings=buildCity(district,regionRow,regionCol);
       }
-      pedestrians.forEach(({person,legs},i)=>{
-        const blockX=Math.floor(state.x/CELL)+(i%8)-4,blockZ=Math.floor(state.z/CELL)+Math.floor(i/8)-2;
-        person.position.set(blockX*CELL+6.1,0,blockZ*CELL+6.8+Math.sin(elapsed*.24+i)*3.8);
+      pedestrians.forEach((walker,i)=>{
+        const {person,legs}=walker;
+        if(!Number.isFinite(walker.homeX)||Math.hypot(walker.homeX-state.x,walker.homeZ-state.z)>100){
+          walker.homeX=(Math.floor(state.x/CELL)+(i%8)-4)*CELL+4.85;
+          walker.homeZ=(Math.floor(state.z/CELL)+Math.floor(i/8)-2)*CELL+7.5;
+        }
+        person.position.set(walker.homeX,0,walker.homeZ+Math.sin(elapsed*.24+i)*3.8);
         person.rotation.y=Math.cos(elapsed*.24+i)>0?0:Math.PI;
         legs.forEach((leg,j)=>leg.rotation.x=Math.sin(elapsed*5+i+j*Math.PI)*.34);
       });
