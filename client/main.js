@@ -187,7 +187,7 @@ async function flush(now){
     latest.textContent='Dispatch saved your last confirmed position. The delivery timer keeps running.';
     document.querySelector('#play-again').hidden=true;
     recover.hidden=false;
-  } finally {sending=false;}
+  } finally {sending=false;if(active&&paid&&!outage&&pending.length>=24)void flush(performance.now());}
 }
 
 function drawMap(){
@@ -232,7 +232,7 @@ function render(now){
     elapsed+=dt;
     while(elapsed>=DT){
       elapsed-=DT;
-      if(state.done||pending.length>=24){elapsed=0;break;}
+      if(state.done||pending.length>=120){elapsed=0;break;}
       const mask=readInput();
       if(paid)pending.push({tick:state.tick,mask});
       step(state,mask);
