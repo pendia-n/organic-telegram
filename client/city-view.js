@@ -207,7 +207,7 @@ function buildCity(scene, rowOffset=0, colOffset=0) {
         for(let tree=0;tree<6;tree++){
           const tx=x+Math.cos(tree*2.4)*3.2,tz=z+Math.sin(tree*2.4)*3.2;
           trunks.push([tx,1.1,tz,.56,2.2,.56]);
-          const tone=(tree+row+col)%3, crownY=2.77+rand()*.28;
+          const tone=((tree+row+col)%3+3)%3, crownY=2.77+rand()*.28;
           trees[tone].push([tx,crownY,tz,1.35,1.48,1.28]);
           for(let lobe=0;lobe<6;lobe++){
             const angle=lobe*Math.PI/3+rand()*.22,radius=.62+rand()*.12;
