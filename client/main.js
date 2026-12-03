@@ -122,7 +122,7 @@ endless.addEventListener('click',async()=>{
 endButton.addEventListener('click',()=>{
   returnToDispatch();
 });
-recover.addEventListener('click',returnToDispatch);
+recover.addEventListener('click',()=>{if(!outage&&active){try{city=createCityView(canvas);recover.hidden=true;logoStatus('');}catch{logoStatus('Could not reload scenery. Return to dispatch and retry.');}}else returnToDispatch();});
 document.querySelector('#play-again').addEventListener('click',()=>{
   if(paid)returnToDispatch();
   else beginPlay(begin(seed()),false);
@@ -227,6 +227,7 @@ function hud(now){
   drawMap();
 }
 function render(now){
+  requestAnimationFrame(render);
   const dt=Math.min(.25,Math.max(0,(now-last)/1000));last=now;
   if(active&&!outage){
     elapsed+=dt;
@@ -245,9 +246,11 @@ function render(now){
     state=preview;
   }
 
-  if(city&&!document.hidden)city.draw(state,dt,!active&&dialog.hidden===false,active&&firstPerson);
+  if(city&&!document.hidden){
+    try{city.draw(state,dt,!active&&dialog.hidden===false,active&&firstPerson);}
+    catch(error){console.error('Courier scenery error',error);logoStatus('Scenery interrupted. Use Reload scenery to continue.');recover.hidden=false;recover.textContent='Reload scenery';}
+  }
   if(now-lastRender>100){lastRender=now;hud(now);}
-  requestAnimationFrame(render);
 }
 recover.hidden = true;
 endButton.hidden = true;
