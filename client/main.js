@@ -58,7 +58,7 @@ halt.addEventListener('click',()=>steer(0));
 let confirmedCrashes=0, confirmedDeliveries=0, outage=false;
 
 async function request(path, body){
-  const response=await fetch('/api/'+path, body ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)} : undefined);
+  const response=await fetch('/api/'+path, body ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(8000)} : {signal:AbortSignal.timeout(8000)});
   if(!response.ok) throw new Error((await response.json().catch(()=>({}))).error || 'Could not reach dispatch. Try again.');
   return response.json();
 }
@@ -227,12 +227,12 @@ function hud(now){
   drawMap();
 }
 function render(now){
-  const dt=Math.min(.12,(now-last)/1000);last=now;
+  const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;
   if(active&&!outage){
     elapsed+=dt;
     while(elapsed>=DT){
       elapsed-=DT;
-      if(state.done||pending.length>=24)break;
+      if(state.done||pending.length>=24){elapsed=0;break;}
       const mask=readInput();
       if(paid)pending.push({tick:state.tick,mask});
       step(state,mask);
