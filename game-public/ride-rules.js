@@ -141,16 +141,21 @@ function advanceTraffic(s){
   }
  }
 }
-function collision(s){
- const blockedByWalker=s.walkers.some(group=>Math.abs(s.x-group.x)<2.5&&Math.abs(s.z-group.z)<2.5);
- if(blockedByWalker)return true;
- if(s.h>.94)return false;
- return s.lanes.some(lane=>lane.cars.some(car=>{
-  const pose=carPose(lane,car);
-  const a=Math.abs(s.x-pose.x),b=Math.abs(s.z-pose.z);
-  return lane.axis==='x'?a<2.0&&b<1.25:a<1.25&&b<2.0;
- }));
+function collisionDepth(s){
+ let depth=0;
+ for(const group of s.walkers){
+  const x=2.5-Math.abs(s.x-group.x),z=2.5-Math.abs(s.z-group.z);
+  if(x>0&&z>0)depth+=Math.min(x,z);
+ }
+ if(s.h>.94)return depth;
+ for(const lane of s.lanes)for(const car of lane.cars){
+  const pose=carPose(lane,car),x=Math.abs(s.x-pose.x),z=Math.abs(s.z-pose.z);
+  const along=lane.axis==='x'?2.0:1.25,across=lane.axis==='x'?1.25:2.0;
+  if(along-x>0&&across-z>0)depth+=Math.min(along-x,across-z);
+ }
+ return depth;
 }
+const collision=s=>collisionDepth(s)>0;
 function collectSupply(s){
  for(const item of s.supplies){
   if(Math.hypot(s.x-item.x,s.z-item.z)>2.1||s.h>14)continue;
@@ -163,6 +168,7 @@ function collectSupply(s){
 function advanceWalkers(s){for(const group of s.walkers){group.x+=group.direction*1.35*DT;if(Math.abs(group.x-group.startX)>14)group.direction*=-1;}}
 export function step(s,input=0){
  if(s.done)return;
+ if(s.stamina<=0){s.stamina=0;s.done=true;s.won=false;s.endReason='stamina';return;}
  // Upgrade rides created before supplies, crossing pedestrians and stamina were added.
  s.seed=(s.seed??s.rng??1)>>>0||1;s.supplies??=[];if(s.supplyVersion!==2){s.supplies=s.supplies.filter(item=>field(s.seed,item.cx,item.cz)>=.88);s.supplyVersion=2;}s.walkers??=[];s.rockets??=0;s.slips??=0;
  s.hole??=null;s.holeUsed??=false;s.trappedHole??=false;s.rocketDistance??=0;s.rocketHeld??=false;s.carContact??=false;
@@ -202,7 +208,7 @@ export function step(s,input=0){
  s.jumpHeld=jumping;
  if(s.h>0||s.vy>0){s.vy-=14.7*DT;s.h=Math.max(0,s.h+s.vy*DT);if(!s.h)s.vy=0;}
  const sprint=(input&GALLOP)&&s.stamina>0&&(ix||iz)&&s.stun===0;
- if(ix||iz)s.stamina=clamp(s.stamina-(sprint?4.8:.55)*DT,0,100);
+ if(ix||iz){s.stamina=clamp(s.stamina-(sprint?4.8:.55)*DT,0,100);if(s.stamina<=0){s.done=true;s.won=false;s.endReason='stamina';return;}}
  // Collision stun blocks galloping and jumping briefly. Walking remains responsive.
  const speed=sprint?14.4:8.6;
  const edge=edgeFor(s);
@@ -210,15 +216,17 @@ export function step(s,input=0){
  const x=s.mode==='endless'?wantedX:clamp(wantedX,-1,edge+1),z=s.mode==='endless'?wantedZ:clamp(wantedZ,-1,edge+1);
  if(s.mode==='endless'&&(Math.abs(Math.floor(s.x/CELL)-(s.trafficX??0)-7)>5||Math.abs(Math.floor(s.z/CELL)-(s.trafficZ??0)-7)>5))s.lanes=traffic(s);
  const previousX=s.x,previousZ=s.z;
- const wasOverlapping=collision(s);
+ const overlapBefore=collisionDepth(s);
  {
   if(isAccessible(x,z)){s.x=x;s.z=z;}
   else if(isAccessible(x,s.z))s.x=x;
   else if(isAccessible(s.x,z))s.z=z;
  }
  if(ix||iz)s.heading=Math.atan2(ix,iz);
- const hit=collision(s)&&!wasOverlapping;
- if(hit){s.x=previousX;s.z=previousZ;}
+ const overlapAfter=collisionDepth(s);
+ const hit=overlapAfter>overlapBefore+.001;
+ // Let the rider step out of a jam, but never move deeper into a car or pedestrian.
+ if(overlapAfter>0&&(overlapBefore===0||overlapAfter>=overlapBefore-.001)){s.x=previousX;s.z=previousZ;}
  if(s.hole&&!s.holeUsed&&s.h<.65&&Math.hypot(s.x-s.hole.x,s.z-s.hole.z)<1.9){
   s.x=previousX;s.z=previousZ;s.holeUsed=true;s.trappedHole=true;s.slips++;s.stun=10;s.crashes++;
  }
@@ -226,7 +234,7 @@ export function step(s,input=0){
  advanceWalkers(s);collectSupply(s);
  // A car contact must leave space to steer out rather than form a permanent box.
  if(hit&&s.h<.94){for(const lane of s.lanes)for(const car of lane.cars){const pose=carPose(lane,car);if(Math.abs(pose.x-s.x)<3.2&&Math.abs(pose.z-s.z)<3.2){const axis=lane.axis==='x'?'x':'z';car.d+=Math.sign(pose[axis]-s[axis]||1)*lane.direction*2.6;car.speed=0;}}}
- const contact=hit||collision(s);
+ const contact=collision(s);
  const newContact=contact&&!s.carContact;
  s.carContact=contact;
  s.contactGrace=Math.max(0,(s.contactGrace??0)-DT);
@@ -236,6 +244,7 @@ export function step(s,input=0){
   s.stun=.38;
   s.time=Math.max(0,s.time-4);
   s.stamina=Math.max(0,s.stamina-14);
+  if(s.stamina<=0){s.done=true;s.won=false;s.endReason='stamina';return;}
   if(s.time<=0){s.done=true;return;}
  }
  if(Math.hypot(s.x-s.dx,s.z-s.dz)<2.75&&s.h<.6){

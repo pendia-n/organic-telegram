@@ -93,7 +93,7 @@ function complete(){
   active=false;held.clear();steer(0);
   endButton.hidden=true;
   result.hidden=false;
-  label(document.querySelector('#result-title'),state.won?'Package delivered':server?.retired&&paid?'Run ended':'Time ran out');
+  label(document.querySelector('#result-title'),state.won?'Package delivered':state.endReason==='stamina'?'Horse exhausted':server?.retired&&paid?'Run ended':'Time ran out');
   const count=state.deliveries===1?'1 delivery':state.deliveries+' deliveries';
   latest.textContent=paid?count+' · '+(server?.earned??0)+' tokens earned':state.won?'One delivery completed.':'Try timing your jump at the next crossing.';
   label(document.querySelector('#play-again'),paid?'Back to dispatch':'Ride again');
@@ -145,10 +145,10 @@ window.addEventListener('keydown',event=>{
   if(active && event.code==='KeyX'){steer(0);return;}
   if(!active||!inputs[event.code] || (event.code==='Space' && event.target.closest('button')))return;
   event.preventDefault();
-  if(inputs[event.code]<16)steer(inputs[event.code]);
+  if(inputs[event.code]<16){steer(0);inputBit('keyboard:'+event.code,inputs[event.code]);}
   else inputBit(event.code,inputs[event.code]);
 });
-window.addEventListener('keyup',event=>inputBit(event.code,0));
+window.addEventListener('keyup',event=>{inputBit(event.code,0);inputBit('keyboard:'+event.code,0);});
 window.addEventListener('blur',()=>held.clear());
 document.querySelectorAll('[data-input]').forEach(button=>{
   const mask=Number(button.dataset.input);
