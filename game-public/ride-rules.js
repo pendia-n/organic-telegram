@@ -203,8 +203,8 @@ export function step(s,input=0){
  if(s.h>0||s.vy>0){s.vy-=14.7*DT;s.h=Math.max(0,s.h+s.vy*DT);if(!s.h)s.vy=0;}
  const sprint=(input&GALLOP)&&s.stamina>0&&(ix||iz)&&s.stun===0;
  if(ix||iz)s.stamina=clamp(s.stamina-(sprint?4.8:.55)*DT,0,100);
- const exhausted=s.stamina<=0;
- const speed=exhausted?3.2:s.stun>0?4.8:sprint?14.4:8.6;
+ // Collision stun blocks galloping and jumping briefly. Walking remains responsive.
+ const speed=sprint?14.4:8.6;
  const edge=edgeFor(s);
  const wantedX=s.x+ix/length*speed*DT,wantedZ=s.z+iz/length*speed*DT;
  const x=s.mode==='endless'?wantedX:clamp(wantedX,-1,edge+1),z=s.mode==='endless'?wantedZ:clamp(wantedZ,-1,edge+1);
