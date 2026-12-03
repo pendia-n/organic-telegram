@@ -72,12 +72,12 @@ test('exactly 10 tokens are earned for each completed block of 30 deliveries', (
   assert.equal(tokenReward(state),30);
 });
 
-test('exhausted horse stops and water barrels refill the specified stamina', () => {
+test('exhausted horse can walk to water and barrels refill stamina', () => {
   const exhausted=begin(91);exhausted.lanes=[];exhausted.walkers=[];exhausted.supplies=[];exhausted.stamina=.1;
   for(let i=0;i<8;i++)step(exhausted,EAST);
   const stoppedAt=exhausted.x;
   for(let i=0;i<12;i++)step(exhausted,EAST);
-  assert.equal(exhausted.stamina,0);assert.equal(exhausted.x,stoppedAt);
+  assert.equal(exhausted.stamina,0);assert.ok(exhausted.x>stoppedAt);
   for(const [type,amount] of [['copper',5],['silver',15],['gold',30],['wood',50]]){
     const state=begin(92);state.lanes=[];state.walkers=[];state.supplies=[{x:state.x,z:state.z,type,cx:4,cz:4}];state.stamina=40;
     step(state);assert.equal(state.stamina,40+amount);assert.equal(state.supplies.length,0);

@@ -204,14 +204,14 @@ export function step(s,input=0){
  const sprint=(input&GALLOP)&&s.stamina>0&&(ix||iz)&&s.stun===0;
  if(ix||iz)s.stamina=clamp(s.stamina-(sprint?4.8:.55)*DT,0,100);
  const exhausted=s.stamina<=0;
- const speed=exhausted?0:s.stun>0?4.8:sprint?14.4:8.6;
+ const speed=exhausted?3.2:s.stun>0?4.8:sprint?14.4:8.6;
  const edge=edgeFor(s);
  const wantedX=s.x+ix/length*speed*DT,wantedZ=s.z+iz/length*speed*DT;
  const x=s.mode==='endless'?wantedX:clamp(wantedX,-1,edge+1),z=s.mode==='endless'?wantedZ:clamp(wantedZ,-1,edge+1);
  if(s.mode==='endless'&&(Math.abs(Math.floor(s.x/CELL)-(s.trafficX??0)-7)>5||Math.abs(Math.floor(s.z/CELL)-(s.trafficZ??0)-7)>5))s.lanes=traffic(s);
  const previousX=s.x,previousZ=s.z;
  const wasOverlapping=collision(s);
- if(!exhausted){
+ {
   if(isAccessible(x,z)){s.x=x;s.z=z;}
   else if(isAccessible(x,s.z))s.x=x;
   else if(isAccessible(s.x,z))s.z=z;
