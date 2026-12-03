@@ -30,7 +30,7 @@ function supplies(s){
  const cx=Math.floor(s.x/CELL),cz=Math.floor(s.z/CELL),kept=(s.supplies||[]).filter(item=>Math.abs(item.cx-cx)<=8&&Math.abs(item.cz-cz)<=8);
  const seen=new Set(kept.map(item=>item.id));
  for(let x=cx-7;x<=cx+7;x++)for(let z=cz-7;z<=cz+7;z++){
-  const id=x+':'+z;if(seen.has(id)||field(s.seed,x,z)<.032)continue;
+  const id=x+':'+z;if(seen.has(id)||field(s.seed,x,z)<.88)continue;
   const axis=field(s.seed,x,z,1)<.5,side=field(s.seed,x,z,2)<.5?-1:1;
   const along=(field(s.seed,x,z,3)-.5)*6.8;
   const roll=field(s.seed,x,z,4);
@@ -68,7 +68,7 @@ function traffic(s){
 function laneTraffic(s){return 6+Math.floor(random(s)*4);}
 export function begin(seed,mode='single'){
  const s={expanded:true,seed:seed>>>0||1,rng:seed>>>0||1,mode,tick:0,x:CELL*4,z:CELL*4,h:0,vy:0,heading:Math.PI,jumpHeld:false,rocketHeld:false,
-  stamina:100,rockets:0,supplies:[],walkers:[],hole:null,holeUsed:false,trappedHole:false,rocketDistance:0,
+  stamina:100,rockets:0,supplyVersion:2,supplies:[],walkers:[],hole:null,holeUsed:false,trappedHole:false,rocketDistance:0,
   deliveries:0,passenger:seed>>>0&7,handoff:0,crashes:0,slips:0,time:0,stun:0,done:false,won:false,dx:0,dz:0,lanes:[]};
  s.lanes=traffic(s);s.time=timer(s,route(s));
  return s;
@@ -164,7 +164,7 @@ function advanceWalkers(s){for(const group of s.walkers){group.x+=group.directio
 export function step(s,input=0){
  if(s.done)return;
  // Upgrade rides created before supplies, crossing pedestrians and stamina were added.
- s.seed=(s.seed??s.rng??1)>>>0||1;s.supplies??=[];s.walkers??=[];s.rockets??=0;s.slips??=0;
+ s.seed=(s.seed??s.rng??1)>>>0||1;s.supplies??=[];if(s.supplyVersion!==2){s.supplies=s.supplies.filter(item=>field(s.seed,item.cx,item.cz)>=.88);s.supplyVersion=2;}s.walkers??=[];s.rockets??=0;s.slips??=0;
  s.hole??=null;s.holeUsed??=false;s.trappedHole??=false;s.rocketDistance??=0;s.rocketHeld??=false;s.carContact??=false;
  s.tick++;
  if(s.handoff>0){
@@ -224,10 +224,14 @@ export function step(s,input=0){
  }
  advanceTraffic(s);
  advanceWalkers(s);collectSupply(s);
+ // A car contact must leave space to steer out rather than form a permanent box.
+ if(hit&&s.h<.94){for(const lane of s.lanes)for(const car of lane.cars){const pose=carPose(lane,car);if(Math.abs(pose.x-s.x)<3.2&&Math.abs(pose.z-s.z)<3.2){const axis=lane.axis==='x'?'x':'z';car.d+=Math.sign(pose[axis]-s[axis]||1)*lane.direction*2.6;car.speed=0;}}}
  const contact=hit||collision(s);
  const newContact=contact&&!s.carContact;
  s.carContact=contact;
- if(newContact&&s.stun===0){
+ s.contactGrace=Math.max(0,(s.contactGrace??0)-DT);
+ if(newContact&&s.stun===0&&s.contactGrace===0){
+  s.contactGrace=1.2;
   s.crashes++;
   s.stun=.38;
   s.time=Math.max(0,s.time-4);

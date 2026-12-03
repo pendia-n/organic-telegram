@@ -243,8 +243,13 @@ function buildCity(scene, rowOffset=0, colOffset=0) {
   instances(scene,rounded,pane,shopGlass);
   signs.forEach((shapes,i)=>instances(scene,rounded,walls[i],shapes));
   instances(scene,new THREE.CylinderGeometry(.13,.25,1,8),warm,trunks);
-  const foliage=new THREE.IcosahedronGeometry(1,1);
-  [0x345f4b,0x4f8260,0x73a56f].forEach((color,index)=>instances(scene,foliage,paint(color),trees[index]));
+  const leafTile=document.createElement('canvas');leafTile.width=leafTile.height=128;
+  const leafInk=leafTile.getContext('2d');
+  for(let i=0;i<44;i++){const angle=i*2.399,r=Math.sqrt(i/44)*52;leafInk.fillStyle=['#e2edbc','#b7d08b','#8daa68'][i%3];leafInk.beginPath();leafInk.ellipse(64+Math.cos(angle)*r,64+Math.sin(angle)*r,7+i%4,3.8,angle,0,Math.PI*2);leafInk.fill();}
+  const leafMap=new THREE.CanvasTexture(leafTile);leafMap.colorSpace=THREE.SRGBColorSpace;
+  const leafFans=[];for(let i=0;i<4;i++){const fan=new THREE.PlaneGeometry(2,2);fan.rotateY(i*Math.PI/4);fan.rotateX(.18*Math.sin(i*2.4));leafFans.push(fan);}
+  const foliage=mergeGeometries(leafFans);leafFans.forEach(fan=>fan.dispose());
+  [0x4f7842,0x6a914e,0x8eaa60].forEach((color,index)=>instances(scene,foliage,new THREE.MeshStandardMaterial({color,map:leafMap,alphaTest:.35,side:THREE.DoubleSide,roughness:.92}),trees[index]));
   instances(scene,unit,steel,lamps);
   instances(scene,unit,headlamp,bulbs);
   instances(scene,rounded,paint(0xf0b346),awnings);
