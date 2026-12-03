@@ -1,5 +1,6 @@
-import { begin,step,DT,EDGE,CELL,GRID,NORTH,SOUTH,WEST,EAST,GALLOP,JUMP } from '../game-public/ride-rules.js';
+import { begin,step,DT,EDGE,CELL,GRID,NORTH,SOUTH,WEST,EAST,GALLOP,JUMP,ROCKET } from '../game-public/ride-rules.js';
 import { createCityView } from './city-view.js';
+import { score } from './music.js';
 
 const root = document.querySelector('main');
 const canvas = document.querySelector('#city');
@@ -18,7 +19,7 @@ const stamina = document.querySelector('#stamina');
 const direction = document.querySelector('#direction');
 const endless = document.querySelector('#endless');
 const hint = document.querySelector('#traffic-warning');
-const inputs = { ArrowUp:NORTH,KeyW:NORTH,ArrowDown:SOUTH,KeyS:SOUTH,ArrowLeft:WEST,KeyA:WEST,ArrowRight:EAST,KeyD:EAST,ShiftLeft:GALLOP,ShiftRight:GALLOP,Space:JUMP };
+const inputs = { ArrowUp:NORTH,KeyW:NORTH,ArrowDown:SOUTH,KeyS:SOUTH,ArrowLeft:WEST,KeyA:WEST,ArrowRight:EAST,KeyD:EAST,ShiftLeft:GALLOP,ShiftRight:GALLOP,Space:JUMP,KeyR:ROCKET };
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
 let city;
@@ -29,6 +30,19 @@ let preview=begin(58426), state=preview, signed=false, active=false, paid=false;
 let server=null, pending=[], sending=false, held=new Map(), last=performance.now(), elapsed=0, lastFlush=0, lastRender=0, recentHit=0, recentDelivery=0;
 let course=0, firstPerson=false;
 const label=(element,key)=>{element.dataset.l10n=key;element.textContent=window.balaganText?.(key)??key;};
+const music=score('ride'),musicButton=document.querySelector('#music');
+let audioStarted=false;
+function beginMusic(){if(audioStarted)return;audioStarted=true;music.start();label(musicButton,'Mute music');}
+document.addEventListener('pointerdown',event=>{if(!musicButton.contains(event.target))beginMusic();},{capture:true,once:true});
+document.addEventListener('keydown',beginMusic,{capture:true,once:true});
+musicButton.addEventListener('click',()=>{
+  if(!audioStarted){beginMusic();return;}
+  label(musicButton,music.toggle()?'Mute music':'Play music');
+});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)music.pause();
+  else if(audioStarted)music.start();
+});
 const halt=document.querySelector('#halt');
 const cameraMode=document.querySelector('#camera-mode');
 cameraMode.addEventListener('click',()=>{
@@ -203,6 +217,8 @@ function hud(now){
   delivery.textContent=state.mode==='single'?state.deliveries+'/1':state.deliveries+' · next '+(Math.floor(state.deliveries/30)+1)*30;
   distance.textContent=Math.ceil(Math.hypot(state.x-state.dx,state.z-state.dz))+' m';
   stamina.value=state.stamina;
+  const translate=key=>window.balaganText?.(key)??key;
+  document.querySelector('#rocket-status').textContent=translate('Rockets')+' '+(state.rockets||0)+' · '+translate('Slips')+' '+(state.slips||0);
   const angle=Math.atan2(state.dx-state.x,-(state.dz-state.z))+(firstPerson&&active?state.heading-Math.PI:0);
   direction.style.transform='rotate('+angle+'rad)';
   if(state.crashes>confirmedCrashes){confirmedCrashes=state.crashes;recentHit=now;}

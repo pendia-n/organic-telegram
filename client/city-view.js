@@ -72,6 +72,30 @@ function tileTexture() {
   return texture;
 }
 
+function makeSky() {
+  const material = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    vertexShader: 'varying vec3 vSky; void main(){vSky=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+    fragmentShader: `
+      varying vec3 vSky;
+      void main(){
+        vec3 ray=normalize(vSky);
+        float h=clamp(ray.y*.5+.5,0.0,1.0);
+        vec3 horizon=vec3(.86,.76,.66),blue=vec3(.37,.63,.77),zenith=vec3(.21,.43,.65);
+        vec3 color=mix(horizon,blue,smoothstep(.43,.68,h));
+        color=mix(color,zenith,smoothstep(.72,1.0,h));
+        float cloudBand=sin(vSky.x*.021+sin(vSky.z*.012)*2.1)*sin(vSky.z*.016+vSky.x*.006);
+        float cloud=smoothstep(.30,.72,cloudBand)*smoothstep(.40,.66,h)*(1.0-smoothstep(.76,.91,h));
+        color=mix(color,vec3(.89,.84,.77),cloud*.24);
+        float sun=exp(-length(ray- normalize(vec3(-.34,.27,-.90)))*55.0);
+        color=mix(color,vec3(1.0,.83,.62),sun*.48);
+        gl_FragColor=vec4(color,1.0);
+      }`,
+  });
+  return new THREE.Mesh(new THREE.SphereGeometry(480,32,18),material);
+}
+
 function instances(scene, geometry, material, shapes) {
   // Spatial batches let the renderer reject whole neighborhoods outside the view.
   const sectors=new Map();
@@ -103,6 +127,9 @@ function buildCity(scene, rowOffset=0, colOffset=0) {
       vec2 cell=fract(vec2(vFacade.x+vFacade.z,vFacade.y)/vec2(3.1,1.52));
       float pane=step(.23,cell.x)*step(cell.x,.65)*step(.22,cell.y)*step(cell.y,.82);
       float distant=smoothstep(40.,52.,distance(cameraPosition,vFacade))*step(.6,vVertical);
+      float grain=fract(sin(dot(floor(vFacade.xz*1.7),vec2(12.9898,78.233)))*43758.5453);
+      float heightTint=smoothstep(0.,18.,vFacade.y);
+      diffuseColor.rgb*=.91+grain*.12+heightTint*.035;
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.055,.105,.115),pane*distant*.88);`);
   };
   const frames = [], glazing = [], mullions = [], shopGlass = [], signs = colors.map(() => []);
@@ -112,7 +139,7 @@ function buildCity(scene, rowOffset=0, colOffset=0) {
   const arch = new THREE.ExtrudeGeometry(arches,{depth:.15,bevelEnabled:true,bevelSize:.034,bevelThickness:.028,bevelSegments:1,steps:1,curveSegments:6});
   const lots = walls.map(() => []);
   const roofs = [], yards = [], paths = [], hedges = [];
-  const cap = [], trunks = [], trees = [], lamps = [], bulbs = [], awnings = [], buildings = [];
+  const cap = [], trunks = [], trees = [[],[],[]], lamps = [], bulbs = [], awnings = [], buildings = [];
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(EDGE+22,EDGE+22), new THREE.MeshStandardMaterial({ map:tileTexture(), roughness: .88 }));
   floor.position.set(EDGE/2+colOffset*CELL,0,EDGE/2+rowOffset*CELL); floor.rotation.x = -Math.PI/2;
   scene.add(floor);
@@ -179,8 +206,18 @@ function buildCity(scene, rowOffset=0, colOffset=0) {
         const lawn=box(paint(0x7d9c79),x,.10,z,10.6,.15,10.6,round);scene.add(lawn);
         for(let tree=0;tree<6;tree++){
           const tx=x+Math.cos(tree*2.4)*3.2,tz=z+Math.sin(tree*2.4)*3.2;
-          trunks.push([tx,1.1,tz,.28,2.2,.28]);
-          for(let lobe=0;lobe<4;lobe++)trees.push([tx+Math.sin(lobe*2.4)*.7,2.4+lobe*.26,tz+Math.cos(lobe*2.4)*.7,1.15,1.10,1.15]);
+          trunks.push([tx,1.1,tz,.56,2.2,.56]);
+          const tone=(tree+row+col)%3, crownY=2.77+rand()*.28;
+          trees[tone].push([tx,crownY,tz,1.35,1.48,1.28]);
+          for(let lobe=0;lobe<6;lobe++){
+            const angle=lobe*Math.PI/3+rand()*.22,radius=.62+rand()*.12;
+            const scale=.62+rand()*.28,leafTone=(tone+lobe%2+1)%3;
+            trees[leafTone].push([tx+Math.cos(angle)*radius,crownY+.08+Math.sin(lobe*1.7)*.30,tz+Math.sin(angle)*radius,scale,scale*(.86+rand()*.24),scale]);
+          }
+          for(let branch=0;branch<3;branch++){
+            const angle=branch*Math.PI*2/3;
+            trunks.push([tx+Math.cos(angle)*.32,1.78,tz+Math.sin(angle)*.32,.19,.95,.19]);
+          }
         }
         for(const dx of [-3,3]){
           scene.add(box(warm,x+dx,.65,z,2,.12,.65,round));
@@ -205,8 +242,9 @@ function buildCity(scene, rowOffset=0, colOffset=0) {
   instances(scene,rounded,paint(0xffead1),mullions);
   instances(scene,rounded,pane,shopGlass);
   signs.forEach((shapes,i)=>instances(scene,rounded,walls[i],shapes));
-  instances(scene,unit,warm,trunks);
-  instances(scene,new THREE.SphereGeometry(1,12,8),paint(0x4f7163),trees);
+  instances(scene,new THREE.CylinderGeometry(.13,.25,1,8),warm,trunks);
+  const foliage=new THREE.IcosahedronGeometry(1,1);
+  [0x345f4b,0x4f8260,0x73a56f].forEach((color,index)=>instances(scene,foliage,paint(color),trees[index]));
   instances(scene,unit,steel,lamps);
   instances(scene,unit,headlamp,bulbs);
   instances(scene,rounded,paint(0xf0b346),awnings);
@@ -228,20 +266,32 @@ function vehicle(i, hue) {
     const head=new THREE.Mesh(new THREE.SphereGeometry(.15,16,12),warm);head.position.set(0,1.52,-.08);group.add(head);
     return group;
   }
+  const silhouette=new THREE.Shape();
+  silhouette.moveTo(-1.77,.29);silhouette.lineTo(1.72,.29);silhouette.lineTo(1.76,.58);
+  silhouette.quadraticCurveTo(1.74,.86,1.39,.91);silhouette.lineTo(.88,1.02);silhouette.lineTo(-.92,1.02);
+  silhouette.quadraticCurveTo(-1.52,.98,-1.73,.73);silhouette.closePath();
+  const hullGeometry=new THREE.ExtrudeGeometry(silhouette,{depth:1.54,bevelEnabled:true,bevelThickness:.075,bevelSize:.075,bevelSegments:3,steps:1,curveSegments:8});
+  hullGeometry.rotateY(Math.PI/2);hullGeometry.translate(-.77,0,0);
   group.add(
-    box(body,0,.52,0,1.62,.61,3.45,round),
+    new THREE.Mesh(hullGeometry,body),
     box(pane,0,1.02,van?-.1:-.22,1.39,van?.85:.63,van?2.6:1.62,round),
     box(body,0,van?1.51:1.36,van?-.2:-.25,1.42,.16,van?2.47:1.46,round),
     box(dark,0,.27,0,1.64,.28,3.4),
   );
   group.add(box(steel,0,.36,1.75,1.40,.11,.08,round),box(dark,0,.55,1.76,.64,.18,.04,round),box(headlamp,0,.34,-1.76,.38,.16,.025,round));
+  for(let grille=0;grille<3;grille++)group.add(box(steel,-.22+grille*.22,.54,1.79,.035,.20,.025,round));
   for(const side of [-1,1]){
-    group.add(box(steel,side*.79,.94,.18,.08,.05,.22,round),box(body,side*.89,1.02,.52,.20,.13,.24,round));
+    group.add(box(steel,side*.79,.94,.18,.08,.05,.22,round),box(body,side*.89,1.02,.52,.20,.13,.24,round),
+      box(steel,side*.815,.77,.31,.035,.045,.18,round),box(steel,side*.815,.77,-.74,.035,.045,.18,round));
     group.add(box(steel,side*.815,.54,0,.025,.045,2.4,round));
   }
   for (const x of [-.69,.69]) {
-    group.add(box(headlamp,x,.58,1.737,.24,.21,.06),box(brake,x,.6,-1.737,.26,.20,.06));
-    for (const z of [-1.09,1.08]) group.add(box(dark,x*1.13,.29,z,.24,.56,.54,wheel));
+    group.add(box(headlamp,x,.58,1.737,.24,.21,.06),box(brake,x,.6,-1.737,.26,.20,.06),
+      box(steel,x,.31,1.78,.42,.09,.16,round),box(steel,x,.31,-1.78,.42,.09,.16,round));
+    for (const z of [-1.09,1.08]) {
+      group.add(box(dark,x*1.13,.29,z,.24,.56,.54,wheel));
+      const hub=new THREE.Mesh(new THREE.CylinderGeometry(.20,.20,.075,20),paint(0xb9c2c2));hub.rotation.z=Math.PI/2;hub.position.set(x*1.13,.29,z);group.add(hub);
+    }
   }
   return group;
 }
@@ -275,6 +325,7 @@ export function createCityView(canvas) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.18;
   const scene = new THREE.Scene();
+  const sky=makeSky();scene.add(sky);
   scene.fog = new THREE.Fog(sceneColor,36,105);
   const camera = new THREE.PerspectiveCamera(47,1,.18,120);
   const target = new THREE.Vector3(), followOrigin = new THREE.Vector3();
@@ -284,16 +335,26 @@ export function createCityView(canvas) {
   const sun = new THREE.DirectionalLight(0xffdfaf,2.25);
   sun.position.set(-20,28,-24);
   scene.add(sun);
+  const horseRim=new THREE.PointLight(0xffc987,9,24,2.2);scene.add(horseRim);
   let regionRow=0,regionCol=0;
   let district=new THREE.Group();scene.add(district);
   let buildings = buildCity(district);
   const pedestrians=[];
   for(let i=0;i<32;i++){
     const person=new THREE.Group();
-    person.add(box(paint(carPaint[i%carPaint.length]),0,.76,0,.32,.48,.24,round));
-    const head=new THREE.Mesh(new THREE.SphereGeometry(.15,16,10),paint(0xd9b08a));head.position.y=1.16;person.add(head);
-    const legs=[];for(const side of [-1,1]){const leg=box(dark,side*.09,.36,0,.10,.46,.12,round);person.add(leg);legs.push(leg);}
-    scene.add(person);pedestrians.push({person,legs,homeX:NaN,homeZ:NaN});
+    const jacket=paint(carPaint[i%carPaint.length]),skin=paint([0xe3b38b,0xc88968,0x93684f,0xf0c5a1][i%4]),hair=paint([0x3c2924,0x5b3829,0x252b33,0x9a6840][i%4]);
+    person.add(box(jacket,0,.78,0,.43,.66,.29,round));
+    const head=new THREE.Mesh(new THREE.SphereGeometry(.19,20,14),skin);head.position.y=1.24;person.add(head);
+    const cap=new THREE.Mesh(new THREE.SphereGeometry(.195,16,10,0,Math.PI*2,0,Math.PI*.52),hair);cap.position.set(0,1.31,-.02);person.add(cap);
+    const arms=[],legs=[];
+    for(const side of [-1,1]){
+      const arm=box(jacket,side*.265,.78,.015,.115,.39,.14,round);person.add(arm);arms.push(arm);
+      const hand=new THREE.Mesh(new THREE.SphereGeometry(.075,12,10),skin);hand.position.set(side*.27,.54,.035);person.add(hand);
+      const leg=box(paint(0x38435a),side*.11,.31,0,.13,.43,.15,round);person.add(leg);legs.push(leg);
+      person.add(box(dark,side*.11,.08,.045,.15,.13,.25,round));
+    }
+    person.add(box(paint(0xb77b4a),0,.87,-.19,.25,.3,.1,round));
+    scene.add(person);pedestrians.push({person,legs,arms,phase:i*1.71,homeX:NaN,homeZ:NaN});
   }
   let signals = makeSignals(district);
   const horse = buildHorse(mulberry32(774));
@@ -306,8 +367,13 @@ export function createCityView(canvas) {
   for(const x of [-.25,.25])passenger.add(box(dark,x,-.18,.08,.105,.48,.14,round));
   horse.group.add(passenger);
   let currentPassenger=-1;
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(1.05,22),new THREE.MeshBasicMaterial({color:0x211e27,transparent:true,opacity:.36,depthWrite:false}));
-  shadow.rotation.x=-Math.PI/2;shadow.scale.y=1.75;scene.add(shadow);
+  const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=128;
+  const shadowContext=shadowCanvas.getContext('2d'),shadowGradient=shadowContext.createRadialGradient(64,64,5,64,64,62);
+  shadowGradient.addColorStop(0,'rgba(39,31,42,.35)');shadowGradient.addColorStop(.52,'rgba(39,31,42,.17)');shadowGradient.addColorStop(1,'rgba(39,31,42,0)');
+  shadowContext.fillStyle=shadowGradient;shadowContext.fillRect(0,0,128,128);
+  const shadowTexture=new THREE.CanvasTexture(shadowCanvas);
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(3.2,5.2),new THREE.MeshBasicMaterial({map:shadowTexture,transparent:true,opacity:.94,depthWrite:false}));
+  shadow.rotation.x=-Math.PI/2;scene.add(shadow);
 
   const dustGeometry = new THREE.IcosahedronGeometry(1,0);
   const dust = Array.from({length:24},()=>{
@@ -338,6 +404,34 @@ export function createCityView(canvas) {
   compass.add(rings);
   const marker = new THREE.Mesh(new THREE.OctahedronGeometry(.67),new THREE.MeshBasicMaterial({color:0xffd485}));
   compass.add(marker); scene.add(compass);
+  const holeGroup=new THREE.Group();
+  const crater=new THREE.Mesh(new THREE.CircleGeometry(1.05,48),new THREE.MeshStandardMaterial({color:0x22252a,roughness:.98}));
+  crater.rotation.x=-Math.PI/2;crater.scale.set(1.18,1.58,1);holeGroup.add(crater);
+  const holeRim=new THREE.Mesh(new THREE.TorusGeometry(1.05,.105,10,48),new THREE.MeshStandardMaterial({color:0xb96c47,roughness:.72,emissive:0x381609}));
+  holeRim.rotation.x=Math.PI/2;holeRim.scale.set(1.18,1.58,1);holeRim.position.y=.045;holeGroup.add(holeRim);scene.add(holeGroup);holeGroup.visible=false;
+  const pickupMaterials={
+    copper:new THREE.MeshStandardMaterial({color:0xb66b42,metalness:.64,roughness:.32,emissive:0x241006}),
+    silver:new THREE.MeshStandardMaterial({color:0xc9d2d0,metalness:.82,roughness:.24}),
+    gold:new THREE.MeshStandardMaterial({color:0xf0bc53,metalness:.78,roughness:.24,emissive:0x392102}),
+    wood:new THREE.MeshStandardMaterial({color:0x865036,roughness:.72}),
+    rocket:new THREE.MeshStandardMaterial({color:0xe75d43,metalness:.34,roughness:.32,emissive:0x41120b}),
+  };
+  const barrelProfile=[new THREE.Vector2(.27,0),new THREE.Vector2(.38,.08),new THREE.Vector2(.43,.34),new THREE.Vector2(.40,.69),new THREE.Vector2(.30,.78),new THREE.Vector2(.04,.78)];
+  const barrelGeometry=new THREE.LatheGeometry(barrelProfile,24);
+  const pickups=Array.from({length:32},()=>{
+    const root=new THREE.Group(),barrel=new THREE.Mesh(barrelGeometry,pickupMaterials.wood);
+    root.add(barrel);
+    for(const y of [.15,.59]){const band=new THREE.Mesh(new THREE.TorusGeometry(.4,.035,7,24),pickupMaterials.copper);band.rotation.x=Math.PI/2;band.position.y=y;root.add(band);}
+    const lid=new THREE.Mesh(new THREE.CylinderGeometry(.31,.31,.06,24),pickupMaterials.wood);lid.position.y=.79;root.add(lid);
+    const icon=new THREE.Mesh(new THREE.OctahedronGeometry(.21,1),new THREE.MeshBasicMaterial({color:0x8fe6ed}));icon.position.y=1.13;root.add(icon);
+    scene.add(root);root.visible=false;return {root,barrel,bands:root.children.slice(1,3),icon};
+  });
+  const rocketModel=new THREE.Group();
+  const rocketBody=new THREE.Mesh(new THREE.CapsuleGeometry(.18,.56,4,12),pickupMaterials.rocket);rocketModel.add(rocketBody);
+  const rocketTip=new THREE.Mesh(new THREE.ConeGeometry(.19,.35,18),pickupMaterials.gold);rocketTip.position.y=.48;rocketModel.add(rocketTip);
+  const rocketFin=new THREE.Mesh(new RoundedBoxGeometry(.08,.27,.25,2,.035),pickupMaterials.copper);
+  for(const angle of [0,Math.PI/2,Math.PI,Math.PI*1.5]){const fin=rocketFin.clone();fin.position.set(Math.sin(angle)*.19,-.24,Math.cos(angle)*.19);fin.rotation.y=angle;rocketModel.add(fin);}
+  scene.add(rocketModel);rocketModel.visible=false;
   const carPoseMatrix=new THREE.Object3D(),carTint=new THREE.Color();
   const neighborhoodFrustum=new THREE.Frustum(),viewProjection=new THREE.Matrix4(),instanceBounds=new THREE.Sphere();
   let culledX=Infinity,culledZ=Infinity,culledAspect=0, culledHeading=0, culledFirstPerson=false;
@@ -383,14 +477,32 @@ export function createCityView(canvas) {
         district=new THREE.Group();culledX=Infinity;scene.add(district);buildings=buildCity(district,regionRow,regionCol);signals=makeSignals(district,regionRow,regionCol);
       }
       pedestrians.forEach((walker,i)=>{
-        const {person,legs}=walker;
+        const {person,legs,arms,phase}=walker;
+        const groups=state.walkers||[];
+        let left=i, crossing=null;
+        for(const group of groups){
+          const count=Math.max(1,group.count||1);
+          if(left<count){crossing={group,member:left,count};break;}
+          left-=count;
+        }
+        let px,pz,direction=1,walkPhase=elapsed*.24+phase;
+        if(crossing){
+          const {group,member,count}=crossing;
+          px=group.x;pz=group.z+(member-(count-1)/2)*.68;direction=group.direction;walkPhase=group.phase+member*1.6+elapsed*2.7;
+          person.visible=Math.hypot(px-state.x,pz-state.z)<95;
+        }else{
         if(!Number.isFinite(walker.homeX)||Math.hypot(walker.homeX-state.x,walker.homeZ-state.z)>100){
           walker.homeX=(Math.floor(state.x/CELL)+(i%8)-4)*CELL+4.85;
           walker.homeZ=(Math.floor(state.z/CELL)+Math.floor(i/8)-2)*CELL+7.5;
         }
-        person.position.set(walker.homeX,0,walker.homeZ+Math.sin(elapsed*.24+i)*3.8);
-        person.rotation.y=Math.cos(elapsed*.24+i)>0?0:Math.PI;
-        legs.forEach((leg,j)=>leg.rotation.x=Math.sin(elapsed*5+i+j*Math.PI)*.34);
+          px=walker.homeX;pz=walker.homeZ+Math.sin(walkPhase)*2.1;
+          direction=Math.cos(walkPhase)>0?1:-1;person.visible=Math.hypot(px-state.x,pz-state.z)<95;
+        }
+        const gait=Math.sin(walkPhase*2.8);
+        person.position.set(px,.025+Math.abs(gait)*.025,pz);
+        person.rotation.y=direction>0?Math.PI/2:-Math.PI/2;
+        legs.forEach((leg,j)=>leg.rotation.x=gait*(j===0?1:-1)*.52);
+        arms.forEach((arm,j)=>arm.rotation.x=gait*(j===0?-1:1)*.35);
       });
       if(!preview&&dt>0&&dt<.09){
         smoothFrame+=(dt-smoothFrame)*(1-Math.exp(-1.6*dt));
@@ -472,8 +584,28 @@ export function createCityView(canvas) {
       for(const {row,col,lights} of signals) if(Math.abs(row*CELL-state.z)<64&&Math.abs(col*CELL-state.x)<64) for(const {axis,bulb} of lights){
         bulb.color.set(lightOpen(row,col,axis,state.tick)?0x8ee5ae:0xf87b6b);
       }
+      holeGroup.visible=Boolean(state.hole&&!state.holeUsed);
+      if(holeGroup.visible)holeGroup.position.set(state.hole.x,.06,state.hole.z);
+      const accents={copper:0xc88151,silver:0xe1e7e5,gold:0xffd16e,wood:0x9a6a47};
+      const visibleSupplies=(state.supplies||[]).filter(item=>Math.hypot(item.x-state.x,item.z-state.z)<78).slice(0,pickups.length);
+      visibleSupplies.forEach((item,index)=>{
+        const pickup=pickups[index],accent=accents[item.type]||0x8fe6ed;
+        pickup.root.visible=true;pickup.root.position.set(item.x,.035+Math.sin(elapsed*2.3+index)*.055,item.z);
+        pickup.root.rotation.y=Math.sin(index*3.1)*.18;
+        pickup.barrel.material=item.type==='rocket'?pickupMaterials.rocket:pickupMaterials[item.type]||pickupMaterials.wood;
+        pickup.bands.forEach(band=>band.material=pickupMaterials[item.type==='wood'?'copper':item.type]||pickupMaterials.copper);
+        pickup.icon.material.color.setHex(accent);pickup.icon.rotation.y=elapsed*1.4+index;
+        pickup.icon.rotation.x=.2+Math.sin(elapsed*1.8+index)*.16;
+      });
+      for(let index=visibleSupplies.length;index<pickups.length;index++)pickups[index].root.visible=false;
+      rocketModel.visible=(state.rocketDistance||0)>0;
+      if(rocketModel.visible){
+        const forward=new THREE.Vector3(Math.sin(state.rocketHeading||0),0,Math.cos(state.rocketHeading||0));
+        rocketModel.position.set(state.x,state.h+2.55,state.z);
+        rocketModel.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),forward);
+      }
       const portrait=canvas.clientWidth<620;
-      const rise=portrait?8.2:5.7, back=portrait?10.7:12.5;
+      const rise=portrait?7.2:5.35, back=portrait?8.6:9.8;
       const follow=1-Math.exp(-10*dt);
       if(!pinned||isNew){
         followOrigin.set(state.x,1.9,state.z);target.copy(followOrigin);
@@ -508,9 +640,12 @@ export function createCityView(canvas) {
       if(firstPerson){
         const heading=horse.group.rotation.y;
         const forwardX=Math.sin(heading),forwardZ=Math.cos(heading);
-        camera.position.set(position.x+forwardX*.38,3.05+position.y*.75,position.z+forwardZ*.38);
-        target.set(camera.position.x+forwardX*20,camera.position.y-1.6,camera.position.z+forwardZ*20);
+        const sway=Math.sin(stride*2)*Math.min(.045,speed*.0035);
+        camera.position.set(position.x+forwardX*2.28+Math.cos(heading)*sway,2.38+position.y*.35+sway,position.z+forwardZ*2.28-forwardX*sway);
+        target.set(camera.position.x+forwardX*24,camera.position.y-1.12,camera.position.z+forwardZ*24);
       }
+      sky.position.copy(camera.position);
+      horseRim.position.set(position.x-3.5,position.y+3.1,position.z-4.1);
       camera.lookAt(target);
       if(Math.hypot(state.x-culledX,state.z-culledZ)>4||culledAspect!==camera.aspect
         ||culledFirstPerson!==firstPerson||firstPerson&&Math.abs(horse.group.rotation.y-culledHeading)>.13){

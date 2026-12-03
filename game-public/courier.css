@@ -45,6 +45,7 @@ progress{width:clamp(3rem,11vw,6.5rem);height:.55rem;accent-color:#f2bb6e}
 #map{display:block;width:clamp(4rem,12vw,7.25rem);height:auto}
 #traffic-warning{position:absolute;top:6.2rem;left:1rem;background:#342634e8;border-left:.26rem solid var(--yellow);padding:.45rem .75rem}
 #traffic-warning:empty{display:none}
+#rocket-status{position:absolute;top:8.7rem;left:1rem;padding:.38rem .64rem;border:1px solid #aa8571;border-radius:.32rem;background:#302630dd;color:#ffe0ac;font-size:.78rem;font-weight:800;letter-spacing:.025em;box-shadow:0 .25rem .7rem #20182040}
 #stop{position:absolute;bottom:1rem;right:1rem}
 .touch-controls{display:none}
 footer{min-height:3.25rem;display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;color:var(--cream);font-size:.78rem;padding:.6rem .05rem}
@@ -64,6 +65,7 @@ kbd{font-family:inherit;padding:.13rem .28rem;background:#483a46;border:1px soli
   .navigation{top:.6rem;right:.55rem}
   .desktop-keys{display:none}
   #traffic-warning{top:4.9rem;left:.55rem;font-size:.8rem}
+  #rocket-status{top:7.7rem;left:.55rem}
 }
 @media(max-width:450px){.dispatch{padding:.92rem}.ride-actions{gap:.4rem;margin:.9rem 0 .6rem}.ride-actions button{flex-basis:100%}.dispatch .logo img{width:2.6rem}#game{min-height:29rem}.dispatch p{font-size:.92rem}.dispatch p.details{font-size:.8rem}}
 .brand img,.logo img{object-fit:contain}

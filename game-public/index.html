@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#29222d">
   <meta name="description" content="Race a horse through rush-hour traffic and deliver packages. Ride a free delivery or chain deliveries for Balagan tokens.">
-  <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="/favicon.ico">
+  <link rel="icon" type="image/svg+xml" href="/no-tg.svg">
   <link rel="stylesheet" href="/courier.css">
   <title>No Telegram City · Balagan</title>
   <script type="module" src="/courier.js"></script>
@@ -14,7 +14,7 @@
   <main data-playing="false">
     <header>
       <a href="https://balagan.live/">← Balagan</a>
-      <a href="/" class="brand"><img src="/logo.svg" alt="">No Telegram City</a>
+      <a href="/" class="brand"><img src="/no-tg.svg" alt="">No Telegram City</a>
       <span id="rider"></span>
     </header>
     <section id="game" tabindex="-1" aria-label="3D courier game">
@@ -31,6 +31,7 @@
           <canvas id="map" width="116" height="116" aria-label="Map with your position in white and the delivery in gold"></canvas>
         </div>
         <div id="traffic-warning" aria-live="polite"></div>
+        <div id="rocket-status" aria-live="polite">Rockets 0 · 0 slips</div>
         <button type="button" id="halt" class="secondary" data-l10n="Stop horse">Stop horse</button>
         <button type="button" id="stop" class="secondary" hidden data-l10n="Dispatch">Dispatch</button>
         <div class="touch-controls">
@@ -43,11 +44,12 @@
           <div class="verbs">
             <button type="button" data-input="32" data-l10n="Jump">Jump</button>
             <button type="button" data-input="16" data-l10n="Gallop">Gallop</button>
+            <button type="button" data-input="64" data-l10n="Rocket">Rocket</button>
           </div>
         </div>
       </div>
       <section class="dispatch" id="dispatch" aria-labelledby="dispatch-title">
-        <div class="logo"><img src="/logo.svg" alt=""></div>
+        <div class="logo"><img src="/no-tg.svg" alt=""></div>
         <h1 id="dispatch-title">No Telegram City</h1>
         <p data-l10n="Get the package across town before time runs out. Follow the gold marker, watch the lights, and jump when traffic closes in.">Get the package across town before time runs out. Follow the gold marker, watch the lights, and jump when traffic closes in.</p>
         <div class="ride-actions">
@@ -67,7 +69,7 @@
         </div>
       </section>
     </section>
-    <footer><span class="desktop-keys"><kbd>WASD</kbd> or <kbd>↔ ↑ ↓</kbd> Ride <span aria-hidden="true">·</span> <kbd>Shift</kbd> Gallop <span aria-hidden="true">·</span> <kbd>Space</kbd> Jump</span><span>Tap a direction to keep riding. Press X to stop. A collision costs 4 seconds.</span><button type="button" id="music" class="secondary" data-l10n="Mute music">Mute music</button></footer>
+    <footer><span class="desktop-keys"><kbd>WASD</kbd> or <kbd>↔ ↑ ↓</kbd> Ride <span aria-hidden="true">·</span> <kbd>Shift</kbd> Gallop <span aria-hidden="true">·</span> <kbd>Space</kbd> Jump <span aria-hidden="true">·</span> <kbd>R</kbd> <span data-l10n="Rocket">Rocket</span></span><span>Tap a direction to keep riding. Press X to stop. People block the road; collisions cost 4 seconds.</span><button type="button" id="music" class="secondary" data-l10n="Mute music">Mute music</button></footer>
   </main>
 </body>
 </html>

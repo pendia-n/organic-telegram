@@ -114,7 +114,7 @@ export class Rides extends DurableObject {
 
     const frames = body.frames;
     if (!Array.isArray(frames) || frames.length < 1 || frames.length > MAX_BATCH
-      || !frames.every(mask => Number.isInteger(mask) && mask >= 0 && mask <= 63)
+      || !frames.every(mask => Number.isInteger(mask) && mask >= 0 && mask <= 127)
       || !Number.isSafeInteger(body.from) || body.from < 0) return json({ error: 'Invalid movement.' }, 400);
 
     this.catchUp(ride, now);

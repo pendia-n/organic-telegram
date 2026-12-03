@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { begin, step, DT, EDGE, CELL, NORTH, SOUTH, WEST, EAST, GALLOP, JUMP, carPose, lightOpen, tokenReward } from '../game-public/ride-rules.js';
+import { begin, step, DT, EDGE, CELL, NORTH, SOUTH, WEST, EAST, GALLOP, JUMP, ROCKET, carPose, lightOpen, tokenReward } from '../game-public/ride-rules.js';
 
 test('walking, galloping and jumping each change live state', () => {
   const walking = begin(41), running = begin(41), jumping = begin(41);
@@ -70,4 +70,40 @@ test('exactly 10 tokens are earned for each completed block of 30 deliveries', (
   }
   state.time=DT/2;step(state);
   assert.equal(tokenReward(state),30);
+});
+
+test('exhausted horse stops and water barrels refill the specified stamina', () => {
+  const exhausted=begin(91);exhausted.lanes=[];exhausted.walkers=[];exhausted.supplies=[];exhausted.stamina=.1;
+  for(let i=0;i<8;i++)step(exhausted,EAST);
+  const stoppedAt=exhausted.x;
+  for(let i=0;i<12;i++)step(exhausted,EAST);
+  assert.equal(exhausted.stamina,0);assert.equal(exhausted.x,stoppedAt);
+  for(const [type,amount] of [['copper',5],['silver',15],['gold',30],['wood',50]]){
+    const state=begin(92);state.lanes=[];state.walkers=[];state.supplies=[{x:state.x,z:state.z,type,cx:4,cz:4}];state.stamina=40;
+    step(state);assert.equal(state.stamina,40+amount);assert.equal(state.supplies.length,0);
+  }
+});
+
+test('crossing people block the horse even when it jumps', () => {
+  const state=begin(93);state.lanes=[];state.supplies=[];state.walkers=[{x:state.x+2.7,z:state.z,startX:state.x+2.7,direction:1,count:1,phase:0}];
+  const start=state.x;step(state,EAST|JUMP);
+  assert.equal(state.x,start);assert.equal(state.crashes,1);
+});
+
+test('endless routes keep generating and late routes stay below their time caps', () => {
+  for(const [deliveries,limit] of [[11,Infinity],[30,60],[60,50]]){
+    const state=begin(94,'endless');state.deliveries=deliveries;state.handoff=DT;state.time=80;
+    step(state);
+    assert.ok(Number.isFinite(state.dx)&&Number.isFinite(state.dz));
+    assert.ok(Math.hypot(state.dx-state.x,state.dz-state.z)>2*CELL);
+    assert.ok(state.time<limit);
+  }
+});
+
+test('a pothole traps for ten seconds and a rocket launches seven blocks', () => {
+  const state=begin(95,'endless');state.lanes=[];state.walkers=[];state.supplies=[];state.hole={x:state.x+.7,z:state.z};state.rockets=1;
+  step(state,EAST);
+  assert.equal(state.trappedHole,true);assert.equal(state.slips,1);assert.ok(state.stun>=10);
+  step(state,ROCKET);
+  assert.equal(state.trappedHole,false);assert.equal(state.rockets,0);assert.ok(state.rocketDistance>0);
 });
