@@ -66,7 +66,7 @@ export class Rides extends DurableObject {
     const unreported = Math.max(0, now - ride.startedAt - ride.state.tick * FRAME_MS);
     if (unreported < 1800) return;
     const idleFrames = Math.min(Math.floor(ride.state.time / DT) + 2, Math.floor(unreported / FRAME_MS));
-    for (let i = 0; i < idleFrames && !ride.state.done; i++) step(ride.state);
+    for (let i = 0; i < idleFrames && !ride.state.done; i++) step(ride.state,(ride.lastInput??0)&31);
     this.save(ride);
   }
 
@@ -117,6 +117,7 @@ export class Rides extends DurableObject {
       || !frames.every(mask => Number.isInteger(mask) && mask >= 0 && mask <= 127)
       || !Number.isSafeInteger(body.from) || body.from < 0) return json({ error: 'Invalid movement.' }, 400);
 
+    ride.lastInput=frames.at(-1)&31;
     this.catchUp(ride, now);
     const { state } = ride;
     const seen = state.tick - body.from;

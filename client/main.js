@@ -227,7 +227,7 @@ function hud(now){
   drawMap();
 }
 function render(now){
-  const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;
+  const dt=Math.min(.25,Math.max(0,(now-last)/1000));last=now;
   if(active&&!outage){
     elapsed+=dt;
     while(elapsed>=DT){
