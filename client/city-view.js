@@ -1,3 +1,4 @@
+import {activeCampaigns,drawCampaigns,campaignImage} from './world-campaigns.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -466,8 +467,50 @@ export function createCityView(canvas) {
   });
   resize.observe(canvas);
 
+  let deliveryKey=null, request=0;
+  const wallAds=[];
+  function clearWallAds(){
+    for(const mesh of wallAds.splice(0)){
+      scene.remove(mesh);
+      mesh.geometry.dispose();mesh.material.map.dispose();mesh.material.dispose();
+    }
+  }
+  async function placeWallAds(state,ticket){
+    const rows=await activeCampaigns();
+    if(ticket!==request||!rows.length)return;
+    const count=1+Math.floor(Math.random()*Math.min(5,rows.length));
+    const picks=drawCampaigns(rows,count);
+    const images=await Promise.all(picks.map(campaignImage));
+    if(ticket!==request)return;
+    const facades=buildings.slice().sort((a,b)=>
+      Math.hypot((a.min.x+a.max.x)/2-state.x,(a.min.z+a.max.z)/2-state.z)-
+      Math.hypot((b.min.x+b.max.x)/2-state.x,(b.min.z+b.max.z)/2-state.z));
+    picks.forEach((row,index)=>{
+      const building=facades[index],image=images[index];
+      if(!building||!image)return;
+      const map=new THREE.Texture(image);map.colorSpace=THREE.SRGBColorSpace;map.needsUpdate=true;
+      const mesh=new THREE.Mesh(new THREE.PlaneGeometry(2.15,2.15*image.height/image.width),new THREE.MeshBasicMaterial({map,side:THREE.DoubleSide}));
+      const center=building.getCenter(new THREE.Vector3());
+      mesh.position.set(center.x,Math.min(3.2,building.max.y-.8),building.max.z+.06);
+      mesh.userData.ends=row.ends;
+      wallAds.push(mesh);scene.add(mesh);
+    });
+  }
+
   return {
-    draw(state,dt,preview=false,firstPerson=false){
+    draw(state,dt,preview=false,firstPerson=false,running=false,runId=0){
+      const key=running&&!state.done ? runId+':'+state.deliveries : null;
+      if(key!==deliveryKey){
+        deliveryKey=key;request++;clearWallAds();
+        if(key!==null)void placeWallAds(state,request);
+      }
+      for(let index=wallAds.length-1;index>=0;index--){
+        const mesh=wallAds[index];
+        if(mesh.userData.ends&&mesh.userData.ends*1000<=Date.now()){
+          scene.remove(mesh);mesh.geometry.dispose();mesh.material.map.dispose();mesh.material.dispose();
+          wallAds.splice(index,1);
+        }
+      }
       elapsed+=dt;
       if(state.mode==='endless'&&(Math.abs(state.x-(regionCol+7)*CELL)>5*CELL||Math.abs(state.z-(regionRow+7)*CELL)>5*CELL)){
         regionCol=Math.floor(state.x/CELL)-7;regionRow=Math.floor(state.z/CELL)-7;

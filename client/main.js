@@ -22,6 +22,7 @@ const hint = document.querySelector('#traffic-warning');
 const inputs = { ArrowUp:NORTH,KeyW:NORTH,ArrowDown:SOUTH,KeyS:SOUTH,ArrowLeft:WEST,KeyA:WEST,ArrowRight:EAST,KeyD:EAST,ShiftLeft:GALLOP,ShiftRight:GALLOP,Space:JUMP,KeyR:ROCKET };
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
+let adRun=0, wasActiveForAds=false;
 let city;
 try { city=createCityView(canvas); }
 catch { status.textContent='This browser could not start 3D. Try a browser with WebGL enabled.'; }
@@ -248,8 +249,10 @@ function render(now){
     state=preview;
   }
 
+  if(active&&!wasActiveForAds)adRun++;
+  wasActiveForAds=Boolean(active);
   if(city&&!document.hidden){
-    try{city.draw(state,dt,!active&&dialog.hidden===false,active&&firstPerson);}
+    try{city.draw(state,dt,!active&&dialog.hidden===false,active&&firstPerson,Boolean(active),adRun);}
     catch(error){console.error('Courier scenery error',error);logoStatus('Scenery interrupted. Use Reload scenery to continue.');recover.hidden=false;recover.textContent='Reload scenery';}
   }
   if(now-lastRender>100){lastRender=now;hud(now);}
