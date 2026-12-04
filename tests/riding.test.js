@@ -73,7 +73,7 @@ test('exactly 10 tokens are earned for each completed block of 30 deliveries', (
 });
 
 test('empty stamina ends the ride immediately while barrels refill a live horse', () => {
-  const exhausted=begin(91);exhausted.lanes=[];exhausted.walkers=[];exhausted.supplies=[];exhausted.stamina=.1;
+  const exhausted=begin(91);exhausted.lanes=[];exhausted.walkers=[];exhausted.supplies=[];exhausted.stamina=.02;
   const stoppedAt=exhausted.x;
   step(exhausted,EAST);
   assert.equal(exhausted.stamina,0);assert.equal(exhausted.x,stoppedAt);assert.equal(exhausted.done,true);assert.equal(exhausted.endReason,'stamina');

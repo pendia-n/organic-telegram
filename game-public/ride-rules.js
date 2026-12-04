@@ -235,8 +235,9 @@ export function step(s,input=0){
  // A car contact must leave space to steer out rather than form a permanent box.
  if(hit&&s.h<.94){for(const lane of s.lanes)for(const car of lane.cars){const pose=carPose(lane,car);if(Math.abs(pose.x-s.x)<3.2&&Math.abs(pose.z-s.z)<3.2){const axis=lane.axis==='x'?'x':'z';car.d+=Math.sign(pose[axis]-s[axis]||1)*lane.direction*2.6;car.speed=0;}}}
  const contact=collision(s);
- const newContact=contact&&!s.carContact;
- s.carContact=contact;
+ const blocked=contact||hit;
+ const newContact=blocked&&!s.carContact;
+ s.carContact=blocked;
  s.contactGrace=Math.max(0,(s.contactGrace??0)-DT);
  if(newContact&&s.stun===0&&s.contactGrace===0){
   s.contactGrace=1.2;
