@@ -82,3 +82,11 @@ button[aria-pressed=true]{background:#edb96c;color:#29222d}
  .arrows button{min-width:42px;min-height:42px;border-radius:50%}
  .verbs{flex-wrap:wrap;justify-content:end}
 }
+
+main[data-playing=false] .touch-controls{display:none}
+@media(max-width:680px),(pointer:coarse){
+ #game{justify-content:center;min-width:0}
+ main[data-playing=true] #game{min-height:0;height:clamp(280px,49dvh,520px);flex:none}
+ .dispatch{min-width:0;max-width:100%;margin-inline:auto}
+ #halt,#stop{bottom:.45rem}
+}

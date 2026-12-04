@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#29222d">
   <meta name="description" content="Race a horse through rush-hour traffic and deliver packages. Ride a free delivery or chain deliveries for Balagan tokens.">
   <link rel="icon" type="image/svg+xml" href="/no-tg.svg">
-  <link rel="stylesheet" href="/courier.css">
+  <link rel="stylesheet" href="/courier.css?v=2">
   <title>No Telegram City · Balagan</title>
-  <script type="module" src="/courier.js"></script>
+  <script type="module" src="/courier.js?v=2"></script>
 <script defer src="/game-ads.js" data-balagan-app="no-telegram" data-balagan-target="#city" data-balagan-mode="passby" data-balagan-limit="1"></script>
 <script src="https://balagan.live/locale.js" defer></script></head>
 <body>
@@ -36,19 +36,6 @@
         <button type="button" id="halt" class="secondary" data-l10n="Stop horse">Stop horse</button>
         <button type="button" id="stop" class="secondary" hidden data-l10n="Dispatch">Dispatch</button>
       </div>
-        <div class="touch-controls">
-          <div class="arrows" aria-label="Ride direction">
-            <button type="button" data-input="1" class="up" aria-label="Ride north">↑</button>
-            <button type="button" data-input="4" class="left" aria-label="Ride west">←</button>
-            <button type="button" data-input="2" class="down" aria-label="Ride south">↓</button>
-            <button type="button" data-input="8" class="right" aria-label="Ride east">→</button>
-          </div>
-          <div class="verbs">
-            <button type="button" data-input="32" data-l10n="Jump">Jump</button>
-            <button type="button" data-input="16" data-l10n="Gallop">Gallop</button>
-            <button type="button" data-input="64" data-l10n="Rocket">Rocket</button>
-          </div>
-        </div>
       <section class="dispatch" id="dispatch" aria-labelledby="dispatch-title">
         <div class="logo"><img src="/no-tg.svg" alt=""></div>
         <h1 id="dispatch-title">No Telegram City</h1>
@@ -70,6 +57,19 @@
         </div>
       </section>
     </section>
+        <div class="touch-controls">
+          <div class="arrows" aria-label="Ride direction">
+            <button type="button" data-input="1" class="up" aria-label="Ride north">↑</button>
+            <button type="button" data-input="4" class="left" aria-label="Ride west">←</button>
+            <button type="button" data-input="2" class="down" aria-label="Ride south">↓</button>
+            <button type="button" data-input="8" class="right" aria-label="Ride east">→</button>
+          </div>
+          <div class="verbs">
+            <button type="button" data-input="32" data-l10n="Jump">Jump</button>
+            <button type="button" data-input="16" data-l10n="Gallop">Gallop</button>
+            <button type="button" data-input="64" data-l10n="Rocket">Rocket</button>
+          </div>
+        </div>
     <footer><span class="desktop-keys"><kbd>WASD</kbd> or <kbd>↔ ↑ ↓</kbd> Ride <span aria-hidden="true">·</span> <kbd>Shift</kbd> Gallop <span aria-hidden="true">·</span> <kbd>Space</kbd> Jump <span aria-hidden="true">·</span> <kbd>R</kbd> <span data-l10n="Rocket">Rocket</span></span><span>Tap a direction to keep riding. Press X to stop. People block the road; collisions cost 4 seconds.</span><button type="button" id="music" class="secondary" data-l10n="Mute music">Mute music</button></footer>
   </main>
 </body>
