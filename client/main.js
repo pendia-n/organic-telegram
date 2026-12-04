@@ -45,11 +45,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 const halt=document.querySelector('#halt');
 const cameraMode=document.querySelector('#camera-mode');
-cameraMode.addEventListener('click',()=>{
-  firstPerson=!firstPerson;
-  cameraMode.setAttribute('aria-pressed',String(firstPerson));
-  label(cameraMode,firstPerson?'Chase view':'First person');
-});
+cameraMode.hidden=true;
 function steer(mask){
   course=mask;
   document.querySelectorAll('[data-input]').forEach(button=>{if(Number(button.dataset.input)<16)button.setAttribute('aria-pressed', String(Number(button.dataset.input)===course));});
@@ -205,7 +201,13 @@ function drawMap(){
     mapCtx.moveTo(8,x(i*CELL));mapCtx.lineTo(size-8,x(i*CELL));
   }
   mapCtx.stroke();
-  mapCtx.fillStyle='#ffc761';
+  const supplies={copper:'#b76b48',silver:'#cad4dc',gold:'#ffca54',wood:'#805231'};
+  for(const item of state.supplies??[]){
+    if(!supplies[item.type]||Math.hypot(item.x-state.x,item.z-state.z)>CELL*5)continue;
+    mapCtx.fillStyle=supplies[item.type];
+    mapCtx.beginPath();mapCtx.arc(marker(item.x,originX),marker(item.z,originZ),2.6,0,Math.PI*2);mapCtx.fill();
+  }
+  mapCtx.fillStyle='#09090b';
   mapCtx.beginPath();mapCtx.arc(marker(state.dx,originX),marker(state.dz,originZ),3.8,0,Math.PI*2);mapCtx.fill();
   mapCtx.fillStyle='#f1f6fa';
   mapCtx.beginPath();mapCtx.arc(marker(state.x,originX),marker(state.z,originZ),2.8,0,Math.PI*2);mapCtx.fill();

@@ -75,3 +75,10 @@ button[aria-pressed=true]{background:#edb96c;color:#29222d}
 @media(max-width:680px),(pointer:coarse){#halt{bottom:7.8rem;right:6.9rem}}
 
 #camera-mode{display:block;width:100%;margin:.3rem 0;padding:.3rem .4rem;font-size:.75rem}
+
+@media(max-width:680px),(pointer:coarse){
+ .touch-controls{position:static;margin:.55rem 0;align-items:center}
+ .arrows{border-radius:50%;background:#342a3d;padding:5px}
+ .arrows button{min-width:42px;min-height:42px;border-radius:50%}
+ .verbs{flex-wrap:wrap;justify-content:end}
+}
