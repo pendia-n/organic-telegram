@@ -408,8 +408,8 @@ export function createCityView(canvas) {
     ring.rotation.x = Math.PI/2; rings.add(ring);
   }
   compass.add(rings);
-  const marker = new THREE.Mesh(new THREE.OctahedronGeometry(.67),new THREE.MeshBasicMaterial({color:0xffd485}));
-  compass.add(marker); scene.add(compass);
+  const marker = new THREE.Mesh(new THREE.OctahedronGeometry(.67),new THREE.MeshBasicMaterial({color:0xffd485,depthTest:false,depthWrite:false,fog:false}));
+  marker.renderOrder=10;compass.add(marker); scene.add(compass);
   const holeGroup=new THREE.Group();
   const crater=new THREE.Mesh(new THREE.CircleGeometry(1.05,48),new THREE.MeshStandardMaterial({color:0x22252a,roughness:.98}));
   crater.rotation.x=-Math.PI/2;crater.scale.set(1.18,1.58,1);holeGroup.add(crater);
@@ -611,7 +611,7 @@ export function createCityView(canvas) {
       compass.position.set(state.dx,.18,state.dz);
       compass.visible=true;
       rings.scale.setScalar(1+Math.sin(elapsed*2.6)*.07);
-      marker.position.y=7.8+Math.sin(elapsed*3.1)*.36;
+      marker.position.y=3.6+Math.sin(elapsed*3.1)*.36;
       marker.rotation.y=elapsed*.9;
 
       let i=0;
