@@ -16,6 +16,7 @@ function random(s){
 }
 function route(s){
  const x0=Math.round(s.x/CELL),z0=Math.round(s.z/CELL);
+ if(s.mode==='practice'){s.dx=(x0+11)*CELL;s.dz=(z0+10)*CELL;return 21;}
  const edge=edgeFor(s),grid=edge/CELL+1;
  for(let i=0;i<60;i++){
   const xi=s.mode==='endless'?x0+Math.floor(random(s)*11)-5:Math.floor(random(s)*grid),zi=s.mode==='endless'?z0+Math.floor(random(s)*11)-5:Math.floor(random(s)*grid), length=Math.abs(xi-x0)+Math.abs(zi-z0);
@@ -51,13 +52,13 @@ function walkers(s){
 }
 function traffic(s){
  const lanes=[], limit=EDGE+20;
- const originX=s.mode==='endless'?Math.floor(s.x/CELL)-7:0,originZ=s.mode==='endless'?Math.floor(s.z/CELL)-7:0;
+ const originX=s.mode!=='single'?Math.floor(s.x/CELL)-7:0,originZ=s.mode!=='single'?Math.floor(s.z/CELL)-7:0;
  s.trafficX=originX;s.trafficZ=originZ;
  for(const [axis,rows] of [['x',CAR_ROWS],['z',CAR_COLUMNS]]){
   for(const row of rows)for(const direction of [-1,1]){
    const count=laneTraffic(s);
    const cars=Array.from({length:count},(_,i)=>({
-    d:wrap(i*limit/count+random(s)*9,limit),speed:0,base:7.3+random(s)*4.5+Math.min(3,s.deliveries*.035),hue:Math.floor(random(s)*8),
+    d:wrap(i*limit/count+random(s)*9,limit),speed:0,base:7.3+random(s)*4.5+Math.min(3,(s.challengeLevel??s.deliveries)*.035),hue:Math.floor(random(s)*8),
    }));
    lanes.push({axis,row:row+(axis==='x'?originZ:originX),direction,cars,edge:EDGE,origin:(axis==='x'?originX:originZ)*CELL});
   }
@@ -65,15 +66,17 @@ function traffic(s){
  supplies(s);s.walkers=walkers(s);
  return lanes;
 }
-function laneTraffic(s){return 6+Math.floor(random(s)*4);}
+function laneTraffic(s){return s.mode==='practice'?10+Math.floor(random(s)*3):6+Math.floor(random(s)*4);}
 export function begin(seed,mode='single'){
  const s={expanded:true,seed:seed>>>0||1,rng:seed>>>0||1,mode,tick:0,x:CELL*4,z:CELL*4,h:0,vy:0,heading:Math.PI,jumpHeld:false,rocketHeld:false,
   stamina:100,rockets:0,supplyVersion:2,supplies:[],walkers:[],hole:null,holeUsed:false,trappedHole:false,rocketDistance:0,
-  deliveries:0,passenger:seed>>>0&7,handoff:0,crashes:0,slips:0,time:0,stun:0,done:false,won:false,dx:0,dz:0,lanes:[]};
+  deliveries:0,challengeLevel:mode==='practice'?50:0,passenger:seed>>>0&7,handoff:0,crashes:0,slips:0,time:0,stun:0,done:false,won:false,dx:0,dz:0,lanes:[]};
  s.lanes=traffic(s);s.time=timer(s,route(s));
+ if(mode==='practice')s.hole={x:s.x+CELL*4+1.72,z:s.z};
  return s;
 }
 function timer(s,distance){
+ if(s.mode==='practice')return 180;
  if(s.mode==='endless'&&s.deliveries>=60)return Math.min(49,31+distance*1.65);
  if(s.mode==='endless'&&s.deliveries>=30)return Math.min(59,38+distance*1.85);
  const density=s.mode==='endless'?Math.min(11,s.deliveries*.15):0;
@@ -213,8 +216,8 @@ export function step(s,input=0){
  const speed=sprint?14.4:8.6;
  const edge=edgeFor(s);
  const wantedX=s.x+ix/length*speed*DT,wantedZ=s.z+iz/length*speed*DT;
- const x=s.mode==='endless'?wantedX:clamp(wantedX,-1,edge+1),z=s.mode==='endless'?wantedZ:clamp(wantedZ,-1,edge+1);
- if(s.mode==='endless'&&(Math.abs(Math.floor(s.x/CELL)-(s.trafficX??0)-7)>5||Math.abs(Math.floor(s.z/CELL)-(s.trafficZ??0)-7)>5))s.lanes=traffic(s);
+ const x=s.mode!=='single'?wantedX:clamp(wantedX,-1,edge+1),z=s.mode!=='single'?wantedZ:clamp(wantedZ,-1,edge+1);
+ if(s.mode!=='single'&&(Math.abs(Math.floor(s.x/CELL)-(s.trafficX??0)-7)>5||Math.abs(Math.floor(s.z/CELL)-(s.trafficZ??0)-7)>5))s.lanes=traffic(s);
  const previousX=s.x,previousZ=s.z;
  const overlapBefore=collisionDepth(s);
  {
@@ -250,7 +253,7 @@ export function step(s,input=0){
  }
  if(Math.hypot(s.x-s.dx,s.z-s.dz)<2.75&&s.h<.6){
   s.deliveries++;
-  if(s.mode==='single'){s.done=true;s.won=true;return;}
+  if(s.mode!=='endless'){s.done=true;s.won=true;return;}
    s.handoff=1.15;
    s.stamina=Math.min(100,s.stamina+8);
  }

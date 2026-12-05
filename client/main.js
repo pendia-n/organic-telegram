@@ -104,7 +104,7 @@ function returnToDispatch(){
 document.querySelector('#single').addEventListener('click',()=>{
   if(!city)return;
   if(server)label(endless,server.state.done?'Ride endless · 10 tokens':'Resume endless run');
-  beginPlay(begin(seed()),false);
+  beginPlay(begin(seed(),'practice'),false);
 });
 endless.addEventListener('click',async()=>{
   if(!city)return;
@@ -122,7 +122,7 @@ endButton.addEventListener('click',()=>{
 recover.addEventListener('click',()=>{if(!outage&&active){try{city=createCityView(canvas);recover.hidden=true;logoStatus('');}catch{logoStatus('Could not reload scenery. Return to dispatch and retry.');}}else returnToDispatch();});
 document.querySelector('#play-again').addEventListener('click',()=>{
   if(paid)returnToDispatch();
-  else beginPlay(begin(seed()),false);
+  else beginPlay(begin(seed(),'practice'),false);
 });
 document.querySelector('#exit').addEventListener('click',returnToDispatch);
 
@@ -217,7 +217,7 @@ function hud(now){
   const seconds = Math.max(0,Math.ceil(state.time));
   timer.textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
   timer.classList.toggle('urgent',seconds<=8);
-  delivery.textContent=state.mode==='single'?state.deliveries+'/1':state.deliveries+' · next '+(Math.floor(state.deliveries/30)+1)*30;
+  delivery.textContent=state.mode!=='endless'?state.deliveries+'/1':state.deliveries+' · next '+(Math.floor(state.deliveries/30)+1)*30;
   distance.textContent=Math.ceil(Math.hypot(state.x-state.dx,state.z-state.dz))+' m';
   stamina.value=state.stamina;
   const translate=key=>window.balaganText?.(key)??key;
