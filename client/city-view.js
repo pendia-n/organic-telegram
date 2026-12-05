@@ -512,7 +512,7 @@ export function createCityView(canvas) {
         }
       }
       elapsed+=dt;
-      if(state.mode==='endless'&&(Math.abs(state.x-(regionCol+7)*CELL)>5*CELL||Math.abs(state.z-(regionRow+7)*CELL)>5*CELL)){
+      if(state.mode!=='single'&&(Math.abs(state.x-(regionCol+7)*CELL)>5*CELL||Math.abs(state.z-(regionRow+7)*CELL)>5*CELL)){
         regionCol=Math.floor(state.x/CELL)-7;regionRow=Math.floor(state.z/CELL)-7;
         scene.remove(district);
         const geometries=new Set(),materials=new Set();
@@ -608,9 +608,10 @@ export function createCityView(canvas) {
       }
       shadow.position.set(position.x,.025,position.z);
       shadow.material.opacity= .36-state.h*.09;
-      compass.position.set(state.dx,.075,state.dz);
+      compass.position.set(state.dx,.18,state.dz);
+      compass.visible=true;
       rings.scale.setScalar(1+Math.sin(elapsed*2.6)*.07);
-      marker.position.y=4.8+Math.sin(elapsed*3.1)*.36;
+      marker.position.y=7.8+Math.sin(elapsed*3.1)*.36;
       marker.rotation.y=elapsed*.9;
 
       let i=0;

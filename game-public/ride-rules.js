@@ -16,7 +16,7 @@ function random(s){
 }
 function route(s){
  const x0=Math.round(s.x/CELL),z0=Math.round(s.z/CELL);
- if(s.mode==='practice'){s.dx=(x0+11)*CELL;s.dz=(z0+10)*CELL;return 21;}
+ if(s.mode==='practice'){s.dx=(x0+22)*CELL;s.dz=(z0+20)*CELL;return 42;}
  const edge=edgeFor(s),grid=edge/CELL+1;
  for(let i=0;i<60;i++){
   const xi=s.mode==='endless'?x0+Math.floor(random(s)*11)-5:Math.floor(random(s)*grid),zi=s.mode==='endless'?z0+Math.floor(random(s)*11)-5:Math.floor(random(s)*grid), length=Math.abs(xi-x0)+Math.abs(zi-z0);
@@ -66,7 +66,7 @@ function traffic(s){
  supplies(s);s.walkers=walkers(s);
  return lanes;
 }
-function laneTraffic(s){return s.mode==='practice'?10+Math.floor(random(s)*3):6+Math.floor(random(s)*4);}
+function laneTraffic(s){return s.mode==='practice'?12+Math.floor(random(s)*4):6+Math.floor(random(s)*4);}
 export function begin(seed,mode='single'){
  const s={expanded:true,seed:seed>>>0||1,rng:seed>>>0||1,mode,tick:0,x:CELL*4,z:CELL*4,h:0,vy:0,heading:Math.PI,jumpHeld:false,rocketHeld:false,
   stamina:100,rockets:0,supplyVersion:2,supplies:[],walkers:[],hole:null,holeUsed:false,trappedHole:false,rocketDistance:0,
