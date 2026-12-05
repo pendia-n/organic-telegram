@@ -70,7 +70,7 @@ function laneTraffic(s){return s.mode==='practice'?10+Math.floor(random(s)*3):6+
 export function begin(seed,mode='single'){
  const s={expanded:true,seed:seed>>>0||1,rng:seed>>>0||1,mode,tick:0,x:CELL*4,z:CELL*4,h:0,vy:0,heading:Math.PI,jumpHeld:false,rocketHeld:false,
   stamina:100,rockets:0,supplyVersion:2,supplies:[],walkers:[],hole:null,holeUsed:false,trappedHole:false,rocketDistance:0,
-  deliveries:0,challengeLevel:mode==='practice'?50:0,passenger:seed>>>0&7,handoff:0,crashes:0,slips:0,time:0,stun:0,done:false,won:false,dx:0,dz:0,lanes:[]};
+  deliveries:0,challengeLevel:mode==='practice'?50:null,passenger:seed>>>0&7,handoff:0,crashes:0,slips:0,time:0,stun:0,done:false,won:false,dx:0,dz:0,lanes:[]};
  s.lanes=traffic(s);s.time=timer(s,route(s));
  if(mode==='practice')s.hole={x:s.x+CELL*4+1.72,z:s.z};
  return s;
